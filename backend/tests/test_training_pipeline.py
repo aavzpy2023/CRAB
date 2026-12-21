@@ -189,3 +189,29 @@ def test_estimate_counts_records_and_extrapolates(tmp_path):
     row = result.iloc[0]
     assert row["model"] == "random_forest" and row["fits"] == 25
     assert row["wall_hours_max"] >= row["wall_hours_min"] > 0
+
+
+def test_sample_fasta_records_is_streaming_deterministic_and_bounded(tmp_path):
+    from app.training.dataset import sample_fasta_records
+    from app.utils.fasta_parser import parse_fasta_bytes
+
+    path = tmp_path / "big.fa"
+    path.write_bytes(synthetic_fasta(60, 0))
+    all_headers = {r.header for r in parse_fasta_bytes(path.read_bytes())}
+    a = sample_fasta_records(path, 10, seed=1)
+    assert a == sample_fasta_records(path, 10, seed=1)
+    assert a != sample_fasta_records(path, 10, seed=2)
+    headers = [r.header for r in parse_fasta_bytes(a)]
+    assert len(headers) == 10 and len(set(headers)) == 10 and set(headers) <= all_headers
+    assert len(parse_fasta_bytes(sample_fasta_records(path, 1000))) == 60
+
+
+def test_cli_neg_ratio_samples_the_coding_class(tmp_path, capsys):
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(200, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    out = tmp_path / "run"
+    assert main(["compare", "--coding_protein", str(tmp_path / "coding.fa"), "--ncRNA", str(tmp_path / "ncrna.fa"),
+                 "--table", str(tmp_path / "t.csv"), "--out", str(out), "--cv", "3", "--models", "random_forest",
+                 "--neg-ratio", "2", "--no-baseline"]) == 0
+    assert "sampled 80" in capsys.readouterr().out
+    assert len(pd.read_csv(tmp_path / "t.csv")) == 120

@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.training.dataset import (
-    CLASS_TO_LABEL, build_table, group_summary, prepare_table, save_table, split_xy,
+    CLASS_TO_LABEL, build_table, group_summary, prepare_table, sample_fasta_records, save_table, split_xy,
 )
 from app.training.models import MODEL_NAMES
 from app.training.estimate import count_fasta_records, estimate, measure_fit_times
@@ -27,6 +27,9 @@ def main(argv=None) -> int:
     comp.add_argument("--table", help="table CSV: loaded if it exists (and matches the FASTA, if given), else built and saved here")
     for cls in CLASS_TO_LABEL:
         comp.add_argument(f"--{cls}", help=f"FASTA of class {cls} (builds the table when needed)")
+    comp.add_argument("--neg-ratio", type=float, default=None,
+                      help="use a random sample of coding_protein with this many sequences per ncRNA "
+                           "(default: all). Streams the FASTA, so huge files are fine")
     comp.add_argument("--stratify", action=argparse.BooleanOptionalAction, default=True,
                       help="keep class proportions in the split and the CV folds (default: on)")
     comp.add_argument("--min-species-n", type=int, default=10,
@@ -49,6 +52,7 @@ def main(argv=None) -> int:
     for cls in CLASS_TO_LABEL:
         est.add_argument(f"--{cls}", help=f"FASTA of class {cls}: its records are counted for the target size")
     est.add_argument("--target-rows", type=int, help="total sequences, instead of counting the FASTA files")
+    est.add_argument("--neg-ratio", type=float, default=None, help="coding_protein sequences per ncRNA to estimate for")
     est.add_argument("--models", nargs="+", default=list(MODEL_NAMES), choices=MODEL_NAMES)
     est.add_argument("--sizes", nargs="+", type=int, default=[1000, 2000, 4000, 8000])
     est.add_argument("--cv", type=int, default=5)
@@ -63,6 +67,8 @@ def main(argv=None) -> int:
         if args.target_rows is None and not all(fasta_args):
             parser.error("give --target-rows, or both FASTA files to count")
         total = args.target_rows or sum(count_fasta_records(p) for p in fasta_args)
+        if args.neg_ratio is not None and all(fasta_args):
+            total = round(count_fasta_records(args.ncRNA) * (1 + args.neg_ratio))
         print(f"target size: {total} sequences")
         times = measure_fit_times(pd.read_csv(args.table), args.models, args.sizes, args.seed)
         result = estimate(times, total, args.cv, args.test_size, args.n_iter, args.n_jobs, args.seed)
@@ -79,7 +85,17 @@ def main(argv=None) -> int:
         parser.error("give both --coding_protein and --ncRNA, or neither")
     if not args.table and not all(fasta_args.values()):
         parser.error("give --table, or both FASTA files")
-    fasta = {cls: Path(p).read_bytes() for cls, p in fasta_args.items()} if all(fasta_args.values()) else None
+    fasta = None
+    if all(fasta_args.values()):
+        fasta = {cls: Path(p).read_bytes() for cls, p in fasta_args.items() if cls != "coding_protein"}
+        if args.neg_ratio is None:
+            fasta["coding_protein"] = Path(fasta_args["coding_protein"]).read_bytes()
+        else:
+            k = round(args.neg_ratio * count_fasta_records(fasta_args["ncRNA"]))
+            fasta["coding_protein"] = sample_fasta_records(fasta_args["coding_protein"], k, args.seed)
+            print(f"coding_protein: sampled {k} sequences ({args.neg_ratio:g} per ncRNA)")
+    elif args.neg_ratio is not None:
+        print("note: --neg-ratio only applies when building from FASTA; the table is used as is")
     table, status = prepare_table(args.table, fasta)
     summary = group_summary(table)
     print(f"table {status}: {summary}")

@@ -8,6 +8,7 @@ Features are computed by the same ``extract_3mers`` the inference API uses.
 import hashlib
 import json
 import logging
+import random
 import re
 from pathlib import Path
 from typing import Callable, Dict, Mapping, Optional, Tuple
@@ -218,3 +219,38 @@ def fold_class_counts(y, groups, cv, seed, stratify):
         if n1 == 0 or n1 == len(val):
             logger.warning("CV fold %d contains a single class", i)
     return rows
+
+
+def sample_fasta_records(path: str | Path, k: int, seed: int = 42) -> bytes:
+    """Uniform random sample of ``k`` records of a FASTA, read in one streaming pass.
+
+    Reservoir sampling: memory is proportional to ``k``, not to the file, so a multi-GB
+    FASTA is fine. The same ``seed`` gives the same sample. ``k`` >= records returns all.
+    """
+    rng = random.Random(seed)
+    reservoir: list = []
+    current: list = []
+    seen = 0
+
+    def flush():
+        nonlocal seen
+        if not current:
+            return
+        record = b"".join(current)
+        if len(reservoir) < k:
+            reservoir.append(record)
+        else:
+            j = rng.randint(0, seen)
+            if j < k:
+                reservoir[j] = record
+        seen += 1
+
+    with open(path, "rb") as handle:
+        for line in handle:
+            if line.startswith(b">"):
+                flush()
+                current = [line]
+            elif current:
+                current.append(line if line.endswith(b"\n") else line + b"\n")
+        flush()
+    return b"".join(reservoir)

@@ -42,6 +42,7 @@ MODE="$REPLY"
 
 ask "Models for the balanced run" "xgboost random_forest svm"; MODELS_BAL="$REPLY"
 ask "Models for the full (imbalanced) run" "xgboost random_forest"; MODELS_FULL="$REPLY"
+ask "Full run: coding_protein sequences per ncRNA ('all' = every CDS in cRNA_full.fasta, or a number such as 10)" "all"; RATIO="$REPLY"
 ask "Test fraction" "0.2"; TEST_SIZE="$REPLY"
 ask "CV folds" "5"; CV="$REPLY"
 ask "Hyper-parameter search: candidates per model ('all' = full grid)" "all"; N_ITER="$REPLY"
@@ -73,8 +74,14 @@ need() {
 cmds=()
 add_run() {  # add_run name coding_fasta table models
   need "$2"; need "$DATA/ncRNA.fasta"
-  local out="$RUNS/${1}_$STAMP"
-  cmds+=("$PY -m app.training.cli compare --coding_protein $2 --ncRNA $DATA/ncRNA.fasta --table $3 --models $4 --out $out ${common[*]} > $out.txt 2>&1")
+  local out="$RUNS/${1}_$STAMP" extra=""
+  if [ "$1" = full ] && [ "$RATIO" != all ]; then
+    extra="--neg-ratio $RATIO"
+    local table="${3%.csv}_r$RATIO.csv"
+  else
+    local table="$3"
+  fi
+  cmds+=("$PY -m app.training.cli compare --coding_protein $2 --ncRNA $DATA/ncRNA.fasta --table $table --models $4 --out $out $extra ${common[*]} > $out.txt 2>&1")
   echo "  $1 -> $out  (log: $out.txt)"
 }
 
