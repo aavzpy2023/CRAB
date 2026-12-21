@@ -1,0 +1,9 @@
+{
+  "threshold": 0.546569037437439,
+  "positive_class": "ncRNA",
+  "score": "P(ncRNA), raw model output",
+  "features": "64 codon relative frequencies, AAA..TTT",
+  "organism": "Bacteria",
+  "source": "model author's predictor_CRAB2_2.py; cutoff reported as a Youden index",
+  "note": "Not produced by app/training: the original training script is still missing."
+}

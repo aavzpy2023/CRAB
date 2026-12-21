@@ -15,36 +15,66 @@ try:
 except ImportError:
     xgb = None
 from app.utils.fasta_parser import parse_fasta_bytes
-from app.utils.model_loader import load_model
+from app.utils.model_loader import MissingThresholdError, load_metadata, load_model
 from app.utils.feature_extraction import extract_3mers, KMER_KEYS
 
-# The model outputs P(ncRNA); a sequence is ncRNA when it exceeds this cutoff.
-NCRNA_THRESHOLD = 0.546569037437439
+# A model outputs P(ncRNA) on its own scale, so its cutoff ships beside it in
+# ``<model>.json`` and is loaded with it. There is deliberately no global default.
 
 DNA_KMERS = [''.join(p) for p in itertools.product(['A', 'C', 'G', 'T'], repeat=3)]
+
+def activate_model(app: FastAPI, path) -> None:
+    """Loads a model together with the cutoff it must be read with.
+
+    Both are assigned here and nowhere else, so the served model and the applied
+    cutoff cannot drift apart. A model with no sidecar is left unloaded: the
+    endpoints then answer 503 instead of labelling on a borrowed cutoff.
+    """
+    model = load_model(str(path))
+    if model is None:
+        return
+    meta = load_metadata(path)
+    app.state.model = model
+    app.state.threshold = float(meta["threshold"])
+    app.state.model_name = Path(path).stem
+
+
+def _model_dir() -> Path:
+    return Path(__file__).resolve().parent / "app" / "models"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handles application startup and shutdown events."""
-    base_dir = Path(__file__).resolve().parent
-    model_dir = base_dir / "app" / "models"
-    candidates = list(model_dir.glob("*.pkl")) + list(model_dir.glob("*.joblib"))
-    model_path = str(candidates[0]) if candidates else str(model_dir / "rna_classifier.joblib")
-    app.state.model = load_model(model_path)
+    candidates = sorted(_model_dir().glob("*.pkl")) + sorted(_model_dir().glob("*.joblib"))
+    if candidates:
+        try:
+            activate_model(app, candidates[0])
+        except MissingThresholdError as exc:
+            print(f"WARNING: {candidates[0].name} not served: {exc}", file=sys.stderr)
     yield
-    if hasattr(app.state, "model"):
-        del app.state.model
+    for attr in ("model", "threshold", "model_name"):
+        if hasattr(app.state, attr):
+            delattr(app.state, attr)
 
 app = FastAPI(lifespan=lifespan)
 
 @app.get("/api/v1/models")
 def get_models():
-    """Scans the models directory and returns available model names."""
-    base_dir = Path(__file__).resolve().parent
-    model_dir = base_dir / "app" / "models"
+    """Available models and, for each, the cutoff it is read with."""
+    model_dir = _model_dir()
     if not model_dir.exists():
-        return {"models": []}
-    return {"models": sorted([p.stem for p in model_dir.glob("*.pkl")])}
+        return {"models": [], "thresholds": {}}
+    paths = sorted(model_dir.glob("*.pkl"), key=lambda p: p.stem)
+    thresholds = {}
+    for path in paths:
+        try:
+            thresholds[path.stem] = load_metadata(path)["threshold"]
+        except Exception:
+            # Listing the catalogue must not fail because one sidecar is missing or
+            # unreadable; null marks a model that is present but cannot be served.
+            thresholds[path.stem] = None
+    return {"models": [p.stem for p in paths], "thresholds": thresholds}
 
 @app.get("/api/v1/fasta/sample", response_model=SampleFastaResponse)
 def get_sample_fasta():
@@ -91,6 +121,9 @@ async def predict_fasta(request: PredictionRequestDTO):
         raise HTTPException(status_code=503, detail="Model not loaded")
     if xgb is None:
         raise HTTPException(status_code=503, detail="XGBoost not installed")
+    threshold = getattr(app.state, "threshold", None)
+    if not isinstance(threshold, float):
+        raise HTTPException(status_code=503, detail="Model has no declared cutoff")
 
     results = []
     for record in request.records:
@@ -102,7 +135,7 @@ async def predict_fasta(request: PredictionRequestDTO):
         dmatrix = xgb.DMatrix(pd.DataFrame([features], columns=cols))
         # The API exposes the raw model output, P(ncRNA).
         prob = float(app.state.model.predict(dmatrix)[0])
-        pred = 0 if prob > NCRNA_THRESHOLD else 1
+        pred = 0 if prob > threshold else 1
         classification = "coding" if pred == 1 else "non-coding"
         
         results.append(PredictionResultDTO(
@@ -120,8 +153,7 @@ async def run_inference(
     file: UploadFile = File(...),
     organism: str = Form(default="")
 ):
-    base_dir = Path(__file__).resolve().parent
-    model_dir = base_dir / "app" / "models"
+    model_dir = _model_dir()
     selected = None
     if organism:
         for ext in ("", ".pkl", ".joblib"):
@@ -129,14 +161,20 @@ async def run_inference(
             if cand.is_file():
                 selected = cand
                 break
-    if selected:
-        app.state.model = load_model(str(selected))
-    elif not getattr(app.state, "model", None):
-        candidates = list(model_dir.glob("*.pkl")) + list(model_dir.glob("*.joblib"))
-        if candidates:
-            app.state.model = load_model(str(candidates[0]))
-        if not getattr(app.state, "model", None):
-            raise HTTPException(status_code=503, detail="Model not loaded")
+    try:
+        if selected:
+            activate_model(app, selected)
+        elif not getattr(app.state, "model", None):
+            candidates = sorted(model_dir.glob("*.pkl")) + sorted(model_dir.glob("*.joblib"))
+            if candidates:
+                activate_model(app, candidates[0])
+    except MissingThresholdError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    if not getattr(app.state, "model", None):
+        raise HTTPException(status_code=503, detail="Model not loaded")
+    threshold = getattr(app.state, "threshold", None)
+    if not isinstance(threshold, float):
+        raise HTTPException(status_code=503, detail="Model has no declared cutoff")
     if xgb is None:
         raise HTTPException(status_code=503, detail="XGBoost not installed")
 
@@ -157,7 +195,7 @@ async def run_inference(
         for r, prob in zip(records, probs):
             # The API exposes the raw model output, P(ncRNA).
             p_val = float(prob)
-            label = "ncRNA" if p_val > NCRNA_THRESHOLD else "coding_protein"
+            label = "ncRNA" if p_val > threshold else "coding_protein"
             predictions.append({
                 "id": r.header,
                 "sequence": r.sequence,

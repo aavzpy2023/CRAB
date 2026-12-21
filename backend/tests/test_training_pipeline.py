@@ -233,3 +233,21 @@ def test_each_model_is_saved_as_soon_as_it_finishes(tmp_path, monkeypatch):
     assert (tmp_path / "models" / "xgboost.joblib").is_file()
     assert (tmp_path / "models" / "xgboost_booster.pkl").is_file()
     assert list(pd.read_csv(tmp_path / "results.csv")["model"]) == ["xgboost"]
+
+
+def test_a_saved_model_ships_the_cutoff_it_was_evaluated_at(tmp_path):
+    """A run's model must be deployable without anyone copying a threshold by hand."""
+    from app.utils.model_loader import load_metadata
+
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(40, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    out = tmp_path / "run"
+    assert main(["compare", "--coding_protein", str(tmp_path / "coding.fa"),
+                 "--ncRNA", str(tmp_path / "ncrna.fa"), "--table", str(tmp_path / "t.csv"),
+                 "--out", str(out), "--cv", "3", "--models", "xgboost"]) == 0
+
+    reported = pd.read_csv(out / "results.csv").set_index("model").loc["xgboost", "threshold"]
+    for name in ("xgboost.joblib", "xgboost_booster.pkl"):
+        meta = load_metadata(out / "models" / name)
+        assert meta["threshold"] == pytest.approx(reported)
+        assert meta["positive_class"] == "ncRNA"

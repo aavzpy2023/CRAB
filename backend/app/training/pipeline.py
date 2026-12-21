@@ -17,6 +17,7 @@ from app.training.evaluation import (
 )
 from app.training.models import get_model_specs
 from app.training.tuning import TuningResult, default_n_jobs, fit_best, oof_thresholds, tune
+from app.utils.model_loader import write_metadata
 
 
 # Cutoff of the authors' model, same value as main.NCRNA_THRESHOLD (not imported: main builds the API app).
@@ -90,7 +91,7 @@ def compare_models(
         add_per_species(name, model, threshold)
         models[name], tuning[name] = model, result
         if output_dir is not None:
-            _save_model(output_dir, name, model, result)
+            _save_model(output_dir, name, model, result, threshold, seed)
             _save_partial(output_dir, rows, per_species)
 
     config = {
@@ -109,15 +110,26 @@ def compare_models(
     return comparison
 
 
-def _save_model(output_dir, name: str, model, tuning: TuningResult) -> None:
-    """Writes one finished model right away, so a crash later in the run loses nothing."""
+def _save_model(output_dir, name: str, model, tuning: TuningResult, threshold: float, seed: int) -> None:
+    """Writes one finished model right away, so a crash later in the run loses nothing.
+
+    Each file gets the sidecar the API reads, so a model can never be deployed
+    without the cutoff it was evaluated at.
+    """
     out = Path(output_dir)
     (out / "models").mkdir(parents=True, exist_ok=True)
+    meta = dict(
+        positive_class="ncRNA", score="P(ncRNA), raw model output",
+        features="64 codon relative frequencies, AAA..TTT", model=name, seed=seed,
+        source=f"app/training run {out.name}; cutoff maximises F1 on out-of-fold train predictions",
+    )
     joblib.dump(model, out / "models" / f"{name}.joblib")
+    write_metadata(out / "models" / f"{name}.joblib", threshold, **meta)
     tuning.cv_results.to_csv(out / f"cv_results_{name}.csv", index=False)
     if name == "xgboost":
         # Same format as backend/app/models/Bacteria.pkl: the API calls booster.predict(DMatrix).
         joblib.dump(model.get_booster(), out / "models" / "xgboost_booster.pkl")
+        write_metadata(out / "models" / "xgboost_booster.pkl", threshold, **meta)
 
 
 def _save_partial(output_dir, rows, per_species) -> None:
@@ -138,5 +150,7 @@ def save_comparison(comparison: ComparisonResult, output_dir: str | Path) -> Non
         comparison.species_counts.to_csv(out / "species_counts.csv", index=False)
     for name, table in comparison.per_species.items():
         table.to_csv(out / f"per_species_{name}.csv", index=False)
+    cutoffs = comparison.results.set_index("model")["threshold"]
+    seed = comparison.config.get("seed", 42)
     for name, model in comparison.models.items():
-        _save_model(out, name, model, comparison.tuning[name])
+        _save_model(out, name, model, comparison.tuning[name], float(cutoffs[name]), seed)

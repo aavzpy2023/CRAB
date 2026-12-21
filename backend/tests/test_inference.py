@@ -27,6 +27,7 @@ def mock_model():
 def test_predict_endpoint_no_model():
     """Validates 503 error if the model is missing from app state."""
     app.state.model = None
+    app.state.threshold = None
     payload = {
         "records": [{"header": "seq1", "sequence": "ACGU", "length": 4}]
     }
@@ -37,6 +38,7 @@ def test_predict_endpoint_no_model():
 def test_predict_endpoint_success(mock_model):
     """Validates successful prediction workflow with a mock model."""
     app.state.model = mock_model
+    app.state.threshold = 0.546569037437439
     payload = {
         "records": [{"header": "seq1", "sequence": "ACGU", "length": 4}]
     }
@@ -53,3 +55,35 @@ def test_predict_endpoint_success(mock_model):
         assert data["results"][0]["sequence"] == "ACGU"
         assert data["results"][0]["classification"] == "coding"
         mock_extract.assert_called_once_with("ACGU", ANY)
+
+
+def test_predict_refuses_a_model_with_no_declared_cutoff(mock_model):
+    """A loaded model without its sidecar must not be labelled on a borrowed cutoff."""
+    app.state.model = mock_model
+    app.state.threshold = None
+    payload = {"records": [{"header": "seq1", "sequence": "ACGU", "length": 4}]}
+    response = client.post("/api/v1/fasta/predict", json=payload)
+    assert response.status_code == 503
+    assert "cutoff" in response.json()["detail"]
+
+
+def test_the_cutoff_applied_is_the_one_the_model_declares(mock_model):
+    """The same score flips label when the model declares a different cutoff."""
+    app.state.model = mock_model  # predicts P(ncRNA) = 0.53
+    payload = {"records": [{"header": "seq1", "sequence": "ACGU", "length": 4}]}
+    with patch("main.extract_3mers", return_value=[0.0] * 64), patch("main.xgb") as mock_xgb:
+        mock_xgb.DMatrix.return_value = MagicMock()
+
+        app.state.threshold = 0.546569037437439  # 0.53 below -> coding
+        assert client.post("/api/v1/fasta/predict", json=payload).json()["results"][0][
+            "classification"] == "coding"
+
+        app.state.threshold = 0.4  # 0.53 above -> non-coding
+        assert client.post("/api/v1/fasta/predict", json=payload).json()["results"][0][
+            "classification"] == "non-coding"
+
+
+def test_models_endpoint_reports_each_cutoff():
+    body = client.get("/api/v1/models").json()
+    assert "Bacteria" in body["models"]
+    assert body["thresholds"]["Bacteria"] == pytest.approx(0.546569037437439)
