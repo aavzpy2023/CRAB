@@ -234,3 +234,6 @@ node_modules/
 # Training data and run outputs (large, regenerated)
 backend/app/training/datasets/*
 !backend/app/training/datasets/.gitkeep
+
+# LibreOffice/OpenOffice lock files, created when a results CSV is opened in a viewer
+.~lock.*#
