@@ -2,10 +2,13 @@
 import argparse
 from pathlib import Path
 
+import pandas as pd
+
 from app.training.dataset import (
     CLASS_TO_LABEL, build_table, group_summary, prepare_table, save_table, split_xy,
 )
 from app.training.models import MODEL_NAMES
+from app.training.estimate import count_fasta_records, estimate, measure_fit_times
 from app.training.pipeline import compare_models
 
 DEFAULT_BASELINE = Path(__file__).resolve().parents[1] / "models" / "Bacteria.pkl"
@@ -41,7 +44,31 @@ def main(argv=None) -> int:
     comp.add_argument("--test-size", type=float, default=0.2)
     comp.add_argument("--seed", type=int, default=42)
     comp.add_argument("--n-jobs", type=int, default=None, help="threads (default: all but 2)")
+    est = sub.add_parser("estimate", help="Estimate the run time of `compare` for a given data size")
+    est.add_argument("--table", required=True, help="existing table used to time small fits")
+    for cls in CLASS_TO_LABEL:
+        est.add_argument(f"--{cls}", help=f"FASTA of class {cls}: its records are counted for the target size")
+    est.add_argument("--target-rows", type=int, help="total sequences, instead of counting the FASTA files")
+    est.add_argument("--models", nargs="+", default=list(MODEL_NAMES), choices=MODEL_NAMES)
+    est.add_argument("--sizes", nargs="+", type=int, default=[1000, 2000, 4000, 8000])
+    est.add_argument("--cv", type=int, default=5)
+    est.add_argument("--test-size", type=float, default=0.2)
+    est.add_argument("--n-iter", type=int, default=None)
+    est.add_argument("--n-jobs", type=int, default=None)
+    est.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
+
+    if args.command == "estimate":
+        fasta_args = [getattr(args, cls) for cls in CLASS_TO_LABEL]
+        if args.target_rows is None and not all(fasta_args):
+            parser.error("give --target-rows, or both FASTA files to count")
+        total = args.target_rows or sum(count_fasta_records(p) for p in fasta_args)
+        print(f"target size: {total} sequences")
+        times = measure_fit_times(pd.read_csv(args.table), args.models, args.sizes, args.seed)
+        result = estimate(times, total, args.cv, args.test_size, args.n_iter, args.n_jobs, args.seed)
+        print(result.to_string(index=False))
+        print("Rough range from small measured fits (power-law extrapolation); real time can differ.")
+        return 0
 
     if args.command == "build-table":
         fasta = {cls: Path(getattr(args, cls)).read_bytes() for cls in CLASS_TO_LABEL}

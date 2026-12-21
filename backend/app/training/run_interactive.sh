@@ -60,7 +60,16 @@ common=(--test-size "$TEST_SIZE" --cv "$CV" --min-f1 "$MIN_F1" --min-species-n "
 [ "$STRAT" = "no" ] && common+=(--no-stratify)
 [ "$BASE" = "no" ] && common+=(--no-baseline)
 
-need() { [ -f "$1" ] || { echo "Missing file: $1" >&2; exit 1; }; }
+need() {
+  [ -f "$1" ] || { echo "Missing file: $1" >&2; exit 1; }
+  local mb=$(( $(stat -c %s "$1") / 1048576 ))
+  if [ "$mb" -gt 1000 ]; then
+    echo "WARNING: $1 is ${mb} MB. build-table loads a whole FASTA in memory and keeps one Python" >&2
+    echo "         row per sequence, so this can exhaust RAM. Run 'estimate' and check free memory first." >&2
+    ask_choice "Continue anyway?" "no" "yes no"
+    [ "$REPLY" = "yes" ] || { echo "Cancelled."; exit 1; }
+  fi
+}
 cmds=()
 add_run() {  # add_run name coding_fasta table models
   need "$2"; need "$DATA/ncRNA.fasta"

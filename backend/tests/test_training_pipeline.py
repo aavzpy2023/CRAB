@@ -170,3 +170,22 @@ def test_species_report_and_per_species_outputs(tmp_path):
     assert (tmp_path / "species_counts.csv").is_file()
     assert (tmp_path / "per_species_random_forest.csv").is_file()
     assert "species_summary" in result.config and len(result.config["cv_fold_class_counts"]) == 3
+
+
+def test_estimate_counts_records_and_extrapolates(tmp_path):
+    from app.training.estimate import count_fasta_records, estimate, fit_power_law, measure_fit_times
+
+    path = tmp_path / "x.fa"
+    path.write_bytes(synthetic_fasta(7, 0))
+    assert count_fasta_records(path) == 7
+
+    a, b = fit_power_law({1000: 1.0, 2000: 4.0, 4000: 16.0})
+    assert b == pytest.approx(2.0, abs=0.01) and a * 1000**b == pytest.approx(1.0, rel=0.05)
+    assert fit_power_law({1000: 1.0}) is None
+
+    table = synthetic_table(n_per_class=80)
+    times = measure_fit_times(table, ["random_forest"], [40, 80, 160], max_fit_s=60)
+    result = estimate(times, total_rows=1_000_000, cv=5, n_iter=4, n_jobs=8)
+    row = result.iloc[0]
+    assert row["model"] == "random_forest" and row["fits"] == 25
+    assert row["wall_hours_max"] >= row["wall_hours_min"] > 0
