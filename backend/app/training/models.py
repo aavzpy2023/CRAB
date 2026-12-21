@@ -24,7 +24,24 @@ class ModelSpec:
     param_grid: Dict[str, List[Any]]
 
 
-def get_model_specs(seed: int = 42, names: Optional[List[str]] = None) -> Dict[str, ModelSpec]:
+def get_model_specs(
+    seed: int = 42,
+    names: Optional[List[str]] = None,
+    class_balance: str = "none",
+    pos_weight: Optional[float] = None,
+) -> Dict[str, ModelSpec]:
+    """Model specs, optionally re-weighted for an imbalanced run.
+
+    ``class_balance`` is ``none`` (plain fit), ``auto`` (weight the minority class by
+    ``pos_weight``) or ``tune`` (let the CV choose between 1 and ``pos_weight``).
+    ``pos_weight`` is ``n_negative / n_positive``; it is required unless the mode is
+    ``none``. Weighting is off by default so a balanced run stays reproducible.
+    """
+    if class_balance not in ("none", "auto", "tune"):
+        raise ValueError(f"class_balance must be none, auto or tune; got {class_balance!r}")
+    if class_balance != "none" and not pos_weight:
+        raise ValueError(f"class_balance={class_balance} needs a positive pos_weight")
+
     specs = {
         "xgboost": ModelSpec(
             "xgboost",
@@ -56,9 +73,24 @@ def get_model_specs(seed: int = 42, names: Optional[List[str]] = None) -> Dict[s
             {"svc__C": [0.1, 1, 10, 100], "svc__gamma": ["scale", 0.01, 0.1]},
         ),
     }
+    if class_balance != "none":
+        specs = {n: _balanced(spec, class_balance, float(pos_weight)) for n, spec in specs.items()}
     if names is None:
         return specs
     unknown = set(names) - set(specs)
     if unknown:
         raise ValueError(f"Unknown models {sorted(unknown)}; available: {list(MODEL_NAMES)}")
     return {n: specs[n] for n in names}
+
+
+def _balanced(spec: ModelSpec, mode: str, pos_weight: float) -> ModelSpec:
+    """Re-weight one spec. xgboost takes a numeric ``scale_pos_weight``; the sklearn
+    models take ``class_weight`` dicts, since they accept no bare float."""
+    if spec.name == "xgboost":
+        key, off, on = "scale_pos_weight", 1.0, pos_weight
+    else:
+        key = "svc__class_weight" if spec.name == "svm" else "class_weight"
+        off, on = None, {0: 1.0, 1: pos_weight}
+    grid = dict(spec.param_grid)
+    grid[key] = [off, on] if mode == "tune" else [on]
+    return ModelSpec(spec.name, spec.estimator, grid)

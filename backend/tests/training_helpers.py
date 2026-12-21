@@ -39,12 +39,20 @@ def synthetic_fasta(n: int, label: int, seed: int = 0, n_groups: int = 12) -> by
     return "".join(lines).encode()
 
 
-def light_specs(seed: int = 42, names=None):
-    """Same estimators as production, with 2-candidate grids so tests stay fast."""
+def light_specs(seed: int = 42, names=None, class_balance="none", pos_weight=None):
+    """Same estimators as production, with 2-candidate grids so tests stay fast.
+
+    Keeps whatever key the class weighting added, so the balanced path is still exercised.
+    """
     light_grids = {
         "xgboost": {"max_depth": [2, 3], "n_estimators": [20]},
         "random_forest": {"n_estimators": [20], "max_depth": [3, None]},
         "svm": {"svc__C": [1, 10]},
     }
-    specs = get_model_specs(seed, names)
-    return {n: dataclasses.replace(s, param_grid=light_grids[n]) for n, s in specs.items()}
+    specs = get_model_specs(seed, names, class_balance, pos_weight)
+    out = {}
+    for n, s in specs.items():
+        grid = dict(light_grids[n])
+        grid.update({k: v for k, v in s.param_grid.items() if "class_weight" in k or k == "scale_pos_weight"})
+        out[n] = dataclasses.replace(s, param_grid=grid)
+    return out

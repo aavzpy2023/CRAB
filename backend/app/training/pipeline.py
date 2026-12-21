@@ -48,6 +48,7 @@ def compare_models(
     stratify: bool = True,
     min_species_n: int = 10,
     baseline_model: Optional[str | Path] = None,
+    class_balance: str = "none",
     output_dir: Optional[str | Path] = None,
 ) -> ComparisonResult:
     """All models see the same split. The test set is never used for tuning.
@@ -71,8 +72,11 @@ def compare_models(
             pred = (decision_scores(model, X_test) > threshold).astype(int)
             per_species[name] = per_species_metrics(y_test, pred, g_test, min_species_n)
 
+    n_pos = int((y_train == 1).sum())
+    pos_weight = (len(y_train) - n_pos) / n_pos if n_pos else None
+
     rows, models, tuning = [], {}, {}
-    for name, spec in get_model_specs(seed, model_names).items():
+    for name, spec in get_model_specs(seed, model_names, class_balance, pos_weight).items():
         result = tune(spec, X_train, y_train, g_train, cv, scoring, n_iter, seed, n_jobs, min_f1, stratify)
         cutoffs = oof_thresholds(spec, result.best_params, X_train, y_train, g_train, cv, seed, n_jobs, stratify)
         threshold = cutoffs["f1"]
@@ -105,6 +109,7 @@ def compare_models(
 
     config = {
         "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "min_species_n": min_species_n, "species_summary": species_summary, "cv_fold_class_counts": fold_counts, "stratify": stratify, "baseline_model": str(baseline_model) if baseline_model else None,
+        "class_balance": class_balance, "pos_weight": round(pos_weight, 4) if pos_weight else None,
         "grouped_split": groups is not None,
         "n_train": int(len(train_idx)), "n_test": int(len(test_idx)),
         "train_class_counts": {int(k): int(v) for k, v in zip(*np.unique(y_train, return_counts=True))},

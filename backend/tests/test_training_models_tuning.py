@@ -182,3 +182,25 @@ def test_youden_cutoff_differs_from_f1_cutoff_when_imbalanced():
     spec = ModelSpec("lr", LogisticRegression(), {"C": [1]})
     cuts = oof_thresholds(spec, {"C": 1}, pd.DataFrame(X), y, cv=3)
     assert cuts["f1"] > cuts["youden"]
+
+
+def test_class_balance_off_by_default_and_weights_each_model():
+    plain = get_model_specs()
+    assert "scale_pos_weight" not in plain["xgboost"].param_grid
+    assert "class_weight" not in plain["random_forest"].param_grid
+
+    auto = get_model_specs(class_balance="auto", pos_weight=130.0)
+    assert auto["xgboost"].param_grid["scale_pos_weight"] == [130.0]
+    assert auto["random_forest"].param_grid["class_weight"] == [{0: 1.0, 1: 130.0}]
+    assert auto["svm"].param_grid["svc__class_weight"] == [{0: 1.0, 1: 130.0}]
+
+    tune = get_model_specs(class_balance="tune", pos_weight=130.0)
+    assert tune["xgboost"].param_grid["scale_pos_weight"] == [1.0, 130.0]
+    assert tune["random_forest"].param_grid["class_weight"] == [None, {0: 1.0, 1: 130.0}]
+
+
+def test_class_balance_rejects_bad_mode_and_missing_weight():
+    with pytest.raises(ValueError, match="none, auto or tune"):
+        get_model_specs(class_balance="balanced", pos_weight=2.0)
+    with pytest.raises(ValueError, match="pos_weight"):
+        get_model_specs(class_balance="auto")

@@ -38,6 +38,10 @@ def main(argv=None) -> int:
                       help="also score the authors' xgboost Booster on the same test set (bare flag uses "
                            "app/models/Bacteria.pkl). Off by default: it was probably trained on these "
                            "sequences, so its test scores are optimistic and not comparable with the tuned models")
+    comp.add_argument("--class-balance", choices=("none", "auto", "tune"), default="none",
+                      help="weight the minority class for an imbalanced run: auto fixes the weight at "
+                           "n_negative/n_positive, tune lets the CV choose between that and 1 (doubles "
+                           "the grid). Default none; use it whenever --neg-ratio leaves the classes skewed")
     comp.add_argument("--out", required=True)
     comp.add_argument("--models", nargs="+", default=list(MODEL_NAMES), choices=MODEL_NAMES)
     comp.add_argument("--cv", type=int, default=5)
@@ -109,6 +113,7 @@ def main(argv=None) -> int:
     result = compare_models(
         X, y, groups, args.models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
         stratify=args.stratify, min_species_n=args.min_species_n, baseline_model=baseline,
+        class_balance=args.class_balance,
         seed=args.seed, n_jobs=args.n_jobs, output_dir=args.out,
     )
     sp = result.config["species_summary"]

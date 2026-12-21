@@ -8,7 +8,7 @@ set -euo pipefail
 MODE="${1:-both}"
 SESSION="${SESSION:-crab_train}"
 DATA="app/training/datasets"
-RUNS="$DATA/runs"
+RUNS="app/training/runs"  # outside datasets/ so git tracks the results
 JOBS=()
 [ -n "${N_JOBS:-}" ] && JOBS=(--n-jobs "$N_JOBS")
 

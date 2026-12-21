@@ -8,7 +8,7 @@ set -euo pipefail
 # Absolute path: tmux may start with another PATH (e.g. conda base) and pick the wrong python.
 PY="$(command -v "${PYTHON:-python}")" || { echo "python not found" >&2; exit 1; }
 DATA="app/training/datasets"
-RUNS="$DATA/runs"
+RUNS="app/training/runs"  # outside datasets/ so git tracks the results
 DRY=0
 [ "${1:-}" = "--dry-run" ] && DRY=1
 
@@ -41,13 +41,14 @@ echo
 ask_choice "Which experiment?" "balanced" "balanced full both"
 MODE="$REPLY"
 
-MODELS_BAL=""; MODELS_FULL=""; RATIO="all"
+MODELS_BAL=""; MODELS_FULL=""; RATIO="all"; BALANCE="none"
 if [ "$MODE" = balanced ] || [ "$MODE" = both ]; then
   ask "Models for the balanced run" "xgboost random_forest svm"; MODELS_BAL="$REPLY"
 fi
 if [ "$MODE" = full ] || [ "$MODE" = both ]; then
   ask "Models for the full (imbalanced) run" "xgboost random_forest"; MODELS_FULL="$REPLY"
   ask "Full run: coding_protein sequences per ncRNA ('all' = every CDS in cRNA_full.fasta, or a number such as 10)" "all"; RATIO="$REPLY"
+  ask_choice "Weight the minority class? (the full run is ~1:130, so 'none' biases the model)" "auto" "auto tune none"; BALANCE="$REPLY"
 fi
 ask "Test fraction" "0.2"; TEST_SIZE="$REPLY"
 ask "CV folds" "5"; CV="$REPLY"
@@ -81,9 +82,14 @@ cmds=()
 add_run() {  # add_run name coding_fasta table models
   need "$2"; need "$DATA/ncRNA.fasta"
   local out="$RUNS/${1}_$STAMP" extra=""
-  if [ "$1" = full ] && [ "$RATIO" != all ]; then
-    extra="--neg-ratio $RATIO"
-    local table="${3%.csv}_r$RATIO.csv"
+  if [ "$1" = full ]; then
+    [ "$BALANCE" != none ] && extra="--class-balance $BALANCE"
+    if [ "$RATIO" != all ]; then
+      extra="$extra --neg-ratio $RATIO"
+      local table="${3%.csv}_r$RATIO.csv"
+    else
+      local table="$3"
+    fi
   else
     local table="$3"
   fi
