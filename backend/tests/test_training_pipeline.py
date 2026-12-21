@@ -215,3 +215,22 @@ def test_cli_neg_ratio_samples_the_coding_class(tmp_path, capsys):
                  "--neg-ratio", "2", "--no-baseline"]) == 0
     assert "sampled 80" in capsys.readouterr().out
     assert len(pd.read_csv(tmp_path / "t.csv")) == 120
+
+
+def test_each_model_is_saved_as_soon_as_it_finishes(tmp_path, monkeypatch):
+    X, y, g = split_xy(synthetic_table(n_per_class=60))
+    calls = {"n": 0}
+    real_fit_best = pipeline.fit_best
+
+    def failing_fit_best(spec, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("boom")
+        return real_fit_best(spec, *args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "fit_best", failing_fit_best)
+    with pytest.raises(RuntimeError, match="boom"):
+        pipeline.compare_models(X, y, g, model_names=["xgboost", "random_forest"], cv=3, output_dir=tmp_path)
+    assert (tmp_path / "models" / "xgboost.joblib").is_file()
+    assert (tmp_path / "models" / "xgboost_booster.pkl").is_file()
+    assert list(pd.read_csv(tmp_path / "results.csv")["model"]) == ["xgboost"]

@@ -89,6 +89,9 @@ def compare_models(
         })
         add_per_species(name, model, threshold)
         models[name], tuning[name] = model, result
+        if output_dir is not None:
+            _save_model(output_dir, name, model, result)
+            _save_partial(output_dir, rows, per_species)
 
     if baseline_model is not None:
         baseline = BoosterBaseline(joblib.load(baseline_model))
@@ -115,6 +118,24 @@ def compare_models(
     return comparison
 
 
+def _save_model(output_dir, name: str, model, tuning: TuningResult) -> None:
+    """Writes one finished model right away, so a crash later in the run loses nothing."""
+    out = Path(output_dir)
+    (out / "models").mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, out / "models" / f"{name}.joblib")
+    tuning.cv_results.to_csv(out / f"cv_results_{name}.csv", index=False)
+    if name == "xgboost":
+        # Same format as backend/app/models/Bacteria.pkl: the API calls booster.predict(DMatrix).
+        joblib.dump(model.get_booster(), out / "models" / "xgboost_booster.pkl")
+
+
+def _save_partial(output_dir, rows, per_species) -> None:
+    out = Path(output_dir)
+    pd.DataFrame(rows).to_csv(out / "results.csv", index=False)
+    for name, table in per_species.items():
+        table.to_csv(out / f"per_species_{name}.csv", index=False)
+
+
 def save_comparison(comparison: ComparisonResult, output_dir: str | Path) -> None:
     out = Path(output_dir)
     (out / "models").mkdir(parents=True, exist_ok=True)
@@ -127,8 +148,4 @@ def save_comparison(comparison: ComparisonResult, output_dir: str | Path) -> Non
     for name, table in comparison.per_species.items():
         table.to_csv(out / f"per_species_{name}.csv", index=False)
     for name, model in comparison.models.items():
-        joblib.dump(model, out / "models" / f"{name}.joblib")
-        comparison.tuning[name].cv_results.to_csv(out / f"cv_results_{name}.csv", index=False)
-    if "xgboost" in comparison.models:
-        # Same format as backend/app/models/Bacteria.pkl: the API calls booster.predict(DMatrix).
-        joblib.dump(comparison.models["xgboost"].get_booster(), out / "models" / "xgboost_booster.pkl")
+        _save_model(out, name, model, comparison.tuning[name])
