@@ -34,9 +34,10 @@ def main(argv=None) -> int:
                       help="keep class proportions in the split and the CV folds (default: on)")
     comp.add_argument("--min-species-n", type=int, default=10,
                       help="sequences of EACH class a species needs to get precision/F1 in the per-species table")
-    comp.add_argument("--baseline", default=str(DEFAULT_BASELINE),
-                      help="authors' xgboost Booster scored on the same test (default: app/models/Bacteria.pkl)")
-    comp.add_argument("--no-baseline", action="store_true")
+    comp.add_argument("--baseline", nargs="?", const=str(DEFAULT_BASELINE), default=None,
+                      help="also score the authors' xgboost Booster on the same test set (bare flag uses "
+                           "app/models/Bacteria.pkl). Off by default: it was probably trained on these "
+                           "sequences, so its test scores are optimistic and not comparable with the tuned models")
     comp.add_argument("--out", required=True)
     comp.add_argument("--models", nargs="+", default=list(MODEL_NAMES), choices=MODEL_NAMES)
     comp.add_argument("--cv", type=int, default=5)
@@ -102,7 +103,9 @@ def main(argv=None) -> int:
     if summary["rows_with_group"] < summary["rows"]:
         print("WARNING: some rows have no group; the split will NOT be grouped by species")
     X, y, groups = split_xy(table)
-    baseline = None if args.no_baseline or not Path(args.baseline).exists() else args.baseline
+    baseline = args.baseline if args.baseline and Path(args.baseline).exists() else None
+    if args.baseline and baseline is None:
+        print(f"WARNING: baseline {args.baseline} not found; continuing without it")
     result = compare_models(
         X, y, groups, args.models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
         stratify=args.stratify, min_species_n=args.min_species_n, baseline_model=baseline,

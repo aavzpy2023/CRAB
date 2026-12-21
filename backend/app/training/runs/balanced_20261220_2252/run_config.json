@@ -47,7 +47,7 @@
     }
   ],
   "stratify": true,
-  "baseline_model": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/models/Bacteria.pkl",
+  "baseline_model": null,
   "grouped_split": true,
   "n_train": 48324,
   "n_test": 12068,
