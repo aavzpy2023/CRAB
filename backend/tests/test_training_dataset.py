@@ -101,3 +101,48 @@ def test_group_split_never_shares_a_group():
     train, test = train_test_indices(y, groups, test_size=0.2, seed=0)
     assert set(groups[train]).isdisjoint(groups[test])
     assert len(test) > 0
+
+
+def _many(prefix, seq, n=12):
+    return b"".join(b">%s%d|Esch_gca_1\n%s\n" % (prefix, i, seq) for i in range(n))
+
+
+def test_build_table_skips_rejects_instead_of_dying_and_counts_them():
+    """A reference FASTA of millions of records must not die on one bad sequence."""
+    coding = _many(b"c", b"ACGTACGTACGT") + b">bad|Esch_gca_1\nACGTRYKMACGT\n>tiny|Esch_gca_1\nAC\n"
+    table = build_table({"coding_protein": coding, "ncRNA": _many(b"n", b"TTTAAATTTAAA")})
+
+    assert len(table) == 24  # the reject and the short one are gone, the rest survive
+    stats = table.attrs["parse_stats"]["coding_protein"]
+    assert stats["kept"] == 12
+    assert stats["skipped_invalid"] == 1
+    assert stats["skipped_short"] == 1
+    assert set(stats["offending_chars"]) == {"R", "Y", "K", "M"}
+    assert table.attrs["parse_stats"]["ncRNA"]["skipped_invalid"] == 0
+
+
+def test_the_api_parser_stays_strict_on_a_users_upload():
+    """Tolerance is for bulk reference data only; a bad upload must still be refused."""
+    import pytest
+    from pydantic import ValidationError
+
+    from app.utils.fasta_parser import parse_fasta_bytes
+
+    with pytest.raises(ValidationError):
+        parse_fasta_bytes(b">bad|x\nACGTRYKM\n")
+
+
+def test_parse_stats_reach_the_saved_table_metadata(tmp_path):
+    import json
+
+    from app.training.dataset import prepare_table
+
+    fasta = {"coding_protein": _many(b"c", b"ACGTACGTACGT") + b">bad|Esch_gca_1\nACGTRYKMACGT\n",
+             "ncRNA": _many(b"n", b"TTTAAATTTAAA")}
+    out = tmp_path / "t.csv"
+    prepare_table(out, fasta)
+    meta = json.loads((tmp_path / "t.csv.meta.json").read_text())
+    assert meta["parse_stats"]["coding_protein"]["skipped_invalid"] == 1
+    # a rebuild must still be recognised as cached despite the extra key
+    _, status = prepare_table(out, fasta)
+    assert status == "loaded"

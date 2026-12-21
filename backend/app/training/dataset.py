@@ -6,12 +6,14 @@ and an optional ``group`` (e.g. species) used to avoid leakage between splits.
 Features are computed by the same ``extract_3mers`` the inference API uses.
 """
 import hashlib
+import io
 import json
 import logging
 import random
 import re
+from collections import Counter
 from pathlib import Path
-from typing import Callable, Dict, Mapping, Optional, Tuple
+from typing import Callable, Dict, Iterator, Mapping, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -19,8 +21,8 @@ from sklearn.model_selection import (
     GroupShuffleSplit, ShuffleSplit, StratifiedGroupKFold, StratifiedKFold,
 )
 
-from app.utils.fasta_parser import parse_fasta_bytes
 from app.utils.feature_extraction import KMER_KEYS, extract_3mers
+from app.utils.validators import clean_sequence
 
 FEATURE_COLUMNS = list(KMER_KEYS)
 ID_COLUMN = "seq_id"
@@ -28,10 +30,43 @@ LABEL_COLUMN = "label"
 GROUP_COLUMN = "group"
 CLASS_TO_LABEL = {"coding_protein": 0, "ncRNA": 1}
 MIN_SEQUENCE_LENGTH = 3
+_ALLOWED_CHARS = set("ACGTUN \t\r\n")
 
 logger = logging.getLogger(__name__)
 
 _ENSEMBL_SPECIES = re.compile(r"\|(.+?)_gca")
+
+
+def iter_clean_records(content: bytes, stats: Dict) -> Iterator[Tuple[str, str]]:
+    """Yields ``(header, cleaned sequence)`` from a FASTA payload, skipping rejects.
+
+    The API refuses a bad upload outright, which is right for a user's file. A
+    reference FASTA of millions of records must not die on one bad sequence, so
+    here a reject is counted instead, and ``stats`` carries the tally into the
+    run's metadata so the exclusion can be declared rather than hidden.
+
+    Streams the payload: no decoded copy of the whole file and no list of records.
+    """
+    from Bio import SeqIO
+
+    handle = io.TextIOWrapper(io.BytesIO(content), encoding="utf-8")
+    for record in SeqIO.parse(handle, "fasta"):
+        raw = str(record.seq)
+        try:
+            sequence = clean_sequence(raw)
+        except ValueError:
+            stats["skipped_invalid"] += 1
+            stats["offending_chars"].update(set(raw.upper()) - _ALLOWED_CHARS)
+            continue
+        if len(sequence) < MIN_SEQUENCE_LENGTH:
+            stats["skipped_short"] += 1
+            continue
+        stats["kept"] += 1
+        yield str(record.id), sequence
+
+
+def new_parse_stats() -> Dict:
+    return {"kept": 0, "skipped_invalid": 0, "skipped_short": 0, "offending_chars": Counter()}
 
 
 def species_from_header(header: str) -> Optional[str]:
@@ -52,18 +87,27 @@ def build_table(
     if unknown:
         raise ValueError(f"Unknown classes {sorted(unknown)}; expected {sorted(CLASS_TO_LABEL)}")
     rows = []
+    stats = {cls: new_parse_stats() for cls in fasta_by_class}
     for class_name, content in fasta_by_class.items():
-        for record in parse_fasta_bytes(content):
-            if len(record.sequence) < MIN_SEQUENCE_LENGTH:
-                continue
-            row = {ID_COLUMN: record.header}
-            row.update(zip(FEATURE_COLUMNS, extract_3mers(record.sequence, FEATURE_COLUMNS)))
+        for header, sequence in iter_clean_records(content, stats[class_name]):
+            row = {ID_COLUMN: header}
+            row.update(zip(FEATURE_COLUMNS, extract_3mers(sequence, FEATURE_COLUMNS)))
             row[LABEL_COLUMN] = CLASS_TO_LABEL[class_name]
             if group_fn is not None:
-                row[GROUP_COLUMN] = group_fn(record.header)
+                row[GROUP_COLUMN] = group_fn(header)
             rows.append(row)
+    for class_name, st in stats.items():
+        if st["skipped_invalid"] or st["skipped_short"]:
+            logger.warning(
+                "%s: kept %d, skipped %d with characters outside ACGTUN %s and %d shorter than %d nt",
+                class_name, st["kept"], st["skipped_invalid"],
+                dict(st["offending_chars"].most_common(10)), st["skipped_short"], MIN_SEQUENCE_LENGTH,
+            )
     table = pd.DataFrame(rows)
     validate_table(table)
+    table.attrs["parse_stats"] = {
+        c: {**st, "offending_chars": dict(st["offending_chars"])} for c, st in stats.items()
+    }
     return table
 
 
@@ -175,6 +219,8 @@ def prepare_table(
     status = "built"
     if path.exists():
         cached = json.loads(meta_path.read_text()) if meta_path.exists() else None
+        if cached is not None:
+            cached = {k: v for k, v in cached.items() if k != "parse_stats"}
         if cached == fingerprint:
             return pd.read_csv(path), "loaded"
         status = "rebuilt"
@@ -182,7 +228,8 @@ def prepare_table(
     table = build_table(fasta_by_class)
     path.parent.mkdir(parents=True, exist_ok=True)
     save_table(table, path)
-    meta_path.write_text(json.dumps(fingerprint, indent=2))
+    meta_path.write_text(json.dumps(
+        {**fingerprint, "parse_stats": table.attrs.get("parse_stats", {})}, indent=2))
     return table, status
 
 

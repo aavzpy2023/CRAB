@@ -99,6 +99,10 @@ def main(argv=None) -> int:
     table, status = prepare_table(args.table, fasta)
     summary = group_summary(table)
     print(f"table {status}: {summary}")
+    for cls, st in (table.attrs.get("parse_stats") or {}).items():
+        if st["skipped_invalid"] or st["skipped_short"]:
+            print(f"{cls}: kept {st['kept']}, EXCLUDED {st['skipped_invalid']} with characters outside "
+                  f"ACGTUN {st['offending_chars']} and {st['skipped_short']} shorter than 3 nt")
     if summary["rows_with_group"] < summary["rows"]:
         print("WARNING: some rows have no group; the split will NOT be grouped by species")
     X, y, groups = split_xy(table)

@@ -97,6 +97,7 @@ def compare_models(
     config = {
         "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "min_species_n": min_species_n, "species_summary": species_summary, "cv_fold_class_counts": fold_counts, "stratify": stratify,
         "class_balance": class_balance, "pos_weight": round(pos_weight, 4) if pos_weight else None,
+        "parse_stats": getattr(X, "attrs", {}).get("parse_stats"),
         "grouped_split": groups is not None,
         "n_train": int(len(train_idx)), "n_test": int(len(test_idx)),
         "train_class_counts": {int(k): int(v) for k, v in zip(*np.unique(y_train, return_counts=True))},
