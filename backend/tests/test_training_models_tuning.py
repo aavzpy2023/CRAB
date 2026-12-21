@@ -184,6 +184,51 @@ def test_youden_cutoff_differs_from_f1_cutoff_when_imbalanced():
     assert cuts["f1"] > cuts["youden"]
 
 
+def test_cutoff_captures_scores_equal_to_the_curve_threshold():
+    """The cutoff is applied as ``score > cutoff`` everywhere, while the curves it comes
+    from mean ``score >= t``; a tie exactly at the optimum must not fall on the wrong side."""
+    from app.training.tuning import cutoffs_from_scores
+
+    y = np.array([0, 0, 1, 1, 1])
+    scores = np.array([0.1, 0.2, 0.7, 0.7, 0.7])
+    cuts = cutoffs_from_scores(y, scores)
+    for key in ("f1", "youden"):
+        assert ((scores > cuts[key]).astype(int) == y).all(), key
+
+
+def test_cutoff_is_found_when_the_positive_class_is_rarer_than_the_top_percentile():
+    """Regression: the cutoff used to be picked from quantiles 1-99 % of the scores.
+
+    Below ~1 % prevalence that whole range sits inside the negative mass, so no candidate
+    could reach the decision region and the cutoff pinned to the grid's upper edge, which
+    capped precision at the prevalence ratio.
+    """
+    from sklearn.metrics import f1_score
+    from app.training.tuning import cutoffs_from_scores
+
+    rng = np.random.default_rng(0)
+    n_neg, n_pos = 200_000, 1_000  # 0.5 % positive
+    y = np.r_[np.zeros(n_neg, dtype=int), np.ones(n_pos, dtype=int)]
+    scores = np.r_[rng.beta(1, 60, n_neg), rng.beta(12, 3, n_pos)]
+
+    cutoff = cutoffs_from_scores(y, scores)["f1"]
+    reference = max(f1_score(y, scores > t) for t in np.quantile(scores, np.linspace(0.9, 0.9999, 400)))
+
+    assert f1_score(y, scores > cutoff) >= reference - 1e-9
+    assert cutoff > np.quantile(scores, 0.99)  # unreachable for the old candidate grid
+
+
+def test_oof_thresholds_can_return_the_scores_it_used(data):
+    from app.training.tuning import oof_thresholds
+
+    X, y, groups = data
+    spec = light_specs(names=["random_forest"])["random_forest"]
+    best = tune(spec, X, y, groups, cv=3).best_params
+    both = oof_thresholds(spec, best, X, y, groups, cv=3, return_scores=True)
+    assert both["scores"].shape == y.shape
+    assert oof_thresholds(spec, best, X, y, groups, cv=3)["f1"] == both["f1"]
+
+
 def test_class_balance_off_by_default_and_weights_each_model():
     plain = get_model_specs()
     assert "scale_pos_weight" not in plain["xgboost"].param_grid

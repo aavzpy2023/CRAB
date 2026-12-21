@@ -134,19 +134,52 @@ def tune(
     return result
 
 
+def _plateau_cutoff(thresholds: np.ndarray, values: np.ndarray) -> float:
+    """Middle threshold of the plateau where ``values`` is maximal, as a strict cutoff.
+
+    scikit-learn's curve thresholds classify with ``score >= t``, while every comparison
+    in this project is ``score > cutoff``; the float just below t is the one value for
+    which the two agree exactly.
+    """
+    best = np.flatnonzero(values >= values.max() - 1e-12)
+    return float(np.nextafter(thresholds[best[len(best) // 2]], -np.inf))
+
+
+def cutoffs_from_scores(y: np.ndarray, scores: np.ndarray) -> Dict[str, float]:
+    """``f1`` (maximises F1) and ``youden`` (maximises sensitivity + specificity - 1).
+
+    Both come from the exact curves, which carry a threshold at every score where the
+    counts change, so the optimum is found and not approximated. A candidate grid must
+    not be used here: drawn from quantiles it cannot reach the decision region at all
+    when the positive class is rarer than the grid's top quantile.
+    """
+    from sklearn.metrics import precision_recall_curve, roc_curve
+
+    precision, recall, pr_thresholds = precision_recall_curve(y, scores)
+    precision, recall = precision[:-1], recall[:-1]  # the last point has no threshold
+    denominator = precision + recall
+    f1 = np.divide(2 * precision * recall, denominator,
+                   out=np.zeros_like(denominator), where=denominator > 0)
+
+    fpr, tpr, roc_thresholds = roc_curve(y, scores, drop_intermediate=False)
+    return {
+        "f1": _plateau_cutoff(pr_thresholds, f1),
+        # roc_curve prefixes a guard threshold above every score; it predicts nothing.
+        "youden": _plateau_cutoff(roc_thresholds[1:], (tpr - fpr)[1:]),
+    }
+
+
 def oof_thresholds(
     spec: ModelSpec, best_params: Dict[str, Any], X: pd.DataFrame, y: np.ndarray,
     groups: Optional[np.ndarray] = None, cv: int = 5, seed: int = 42, n_jobs: Optional[int] = None,
-    stratify: bool = True,
+    stratify: bool = True, return_scores: bool = False,
 ) -> Dict[str, float]:
-    """Cutoffs from out-of-fold predictions of the training set: ``f1`` (maximises F1) and
-    ``youden`` (maximises sensitivity + specificity - 1, the criterion the authors report).
+    """Cutoffs from out-of-fold predictions of the training set; see ``cutoffs_from_scores``.
 
     Uses P(ncRNA) when the model has predict_proba, else the SVM margin (same scale as
-    ``evaluation.decision_scores``). Ties on a plateau resolve to its centre.
+    ``evaluation.decision_scores``). With ``return_scores`` the out-of-fold scores come
+    back under ``scores``, so a cutoff can be re-derived later without refitting.
     """
-    from sklearn.metrics import f1_score
-
     n_jobs = default_n_jobs() if n_jobs is None else n_jobs
     model = clone(spec.estimator).set_params(**best_params)
     method = "predict_proba" if hasattr(model, "predict_proba") else "decision_function"
@@ -155,19 +188,10 @@ def oof_thresholds(
     )
     if method == "predict_proba":
         scores = scores[:, 1]
-    candidates = np.unique(np.quantile(scores, np.linspace(0.01, 0.99, 197)))
-    positive, negative = y == 1, y == 0
-    f1s, youden = [], []
-    for t in candidates:
-        pred = scores > t
-        f1s.append(f1_score(y, pred, zero_division=0))
-        youden.append(pred[positive].mean() + (~pred[negative]).mean() - 1)
-
-    def centre(values):
-        values = np.asarray(values)
-        return float(np.median(candidates[values >= values.max() - 1e-9]))
-
-    return {"f1": centre(f1s), "youden": centre(youden)}
+    cutoffs = cutoffs_from_scores(y, scores)
+    if return_scores:
+        cutoffs["scores"] = scores
+    return cutoffs
 
 
 def oof_threshold(*args, **kwargs) -> float:

@@ -75,8 +75,11 @@ def compare_models(
     rows, models, tuning = [], {}, {}
     for name, spec in get_model_specs(seed, model_names, class_balance, pos_weight).items():
         result = tune(spec, X_train, y_train, g_train, cv, scoring, n_iter, seed, n_jobs, min_f1, stratify)
-        cutoffs = oof_thresholds(spec, result.best_params, X_train, y_train, g_train, cv, seed, n_jobs, stratify)
+        cutoffs = oof_thresholds(spec, result.best_params, X_train, y_train, g_train, cv, seed, n_jobs, stratify,
+                                 return_scores=output_dir is not None)
         threshold = cutoffs["f1"]
+        if output_dir is not None:
+            _save_oof_scores(output_dir, name, cutoffs.pop("scores"), y_train)
         model = fit_best(spec, result.best_params, X_train, y_train, n_jobs)
         metrics = evaluate(model, X_test, y_test, threshold)
         at_default = evaluate(model, X_test, y_test)
@@ -98,6 +101,7 @@ def compare_models(
         "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "min_species_n": min_species_n, "species_summary": species_summary, "cv_fold_class_counts": fold_counts, "stratify": stratify,
         "class_balance": class_balance, "pos_weight": round(pos_weight, 4) if pos_weight else None,
         "parse_stats": getattr(X, "attrs", {}).get("parse_stats"),
+        "provenance": getattr(X, "attrs", {}).get("provenance"),
         "grouped_split": groups is not None,
         "n_train": int(len(train_idx)), "n_test": int(len(test_idx)),
         "train_class_counts": {int(k): int(v) for k, v in zip(*np.unique(y_train, return_counts=True))},
@@ -131,6 +135,17 @@ def _save_model(output_dir, name: str, model, tuning: TuningResult, threshold: f
         # Same format as backend/app/models/Bacteria.pkl: the API calls booster.predict(DMatrix).
         joblib.dump(model.get_booster(), out / "models" / "xgboost_booster.pkl")
         write_metadata(out / "models" / "xgboost_booster.pkl", threshold, **meta)
+
+
+def _save_oof_scores(output_dir, name: str, scores: np.ndarray, y_train: np.ndarray) -> None:
+    """Out-of-fold scores and their labels, so a cutoff can be re-derived without refitting.
+
+    Recomputing them costs a full cross_val_predict, which on millions of rows is the most
+    expensive part of the run after the search itself.
+    """
+    out = Path(output_dir)
+    (out / "oof").mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(out / "oof" / f"{name}.npz", scores=scores, y=y_train)
 
 
 def _save_partial(output_dir, rows, per_species) -> None:
