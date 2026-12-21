@@ -16,7 +16,7 @@ from app.training.evaluation import (
     BoosterBaseline, decision_scores, default_threshold, evaluate, per_species_metrics,
 )
 from app.training.models import get_model_specs
-from app.training.tuning import TuningResult, default_n_jobs, fit_best, oof_threshold, tune
+from app.training.tuning import TuningResult, default_n_jobs, fit_best, oof_thresholds, tune
 
 
 # Cutoff of the authors' model, same value as main.NCRNA_THRESHOLD (not imported: main builds the API app).
@@ -74,14 +74,17 @@ def compare_models(
     rows, models, tuning = [], {}, {}
     for name, spec in get_model_specs(seed, model_names).items():
         result = tune(spec, X_train, y_train, g_train, cv, scoring, n_iter, seed, n_jobs, min_f1, stratify)
-        threshold = oof_threshold(spec, result.best_params, X_train, y_train, g_train, cv, seed, n_jobs, stratify)
+        cutoffs = oof_thresholds(spec, result.best_params, X_train, y_train, g_train, cv, seed, n_jobs, stratify)
+        threshold = cutoffs["f1"]
         model = fit_best(spec, result.best_params, X_train, y_train, n_jobs)
         metrics = evaluate(model, X_test, y_test, threshold)
         at_default = evaluate(model, X_test, y_test)
+        at_youden = evaluate(model, X_test, y_test, cutoffs["youden"])
         rows.append({
             "model": name, "best_params": result.best_params, f"cv_{scoring}": result.best_score,
-            "threshold": threshold, "default_threshold": default_threshold(model), **metrics,
+            "threshold": threshold, "threshold_youden": cutoffs["youden"], "default_threshold": default_threshold(model), **metrics,
             **{f"{k}_default": at_default[k] for k in ("precision", "recall", "f1")},
+            **{f"{k}_youden": at_youden[k] for k in ("precision", "recall", "f1")},
             "grid_edges": result.edge_params, "grid_extended": result.extended,
         })
         add_per_species(name, model, threshold)

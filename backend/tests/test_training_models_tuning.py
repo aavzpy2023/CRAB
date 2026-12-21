@@ -153,3 +153,32 @@ def test_oof_threshold_is_a_score_cutoff_that_separates_classes(data):
         t = oof_threshold(spec, best, X, y, groups, cv=3)
         model = fit_best(spec, best, X, y, n_jobs=1)
         assert evaluate(model, X, y, t)["f1"] > 0.8
+
+
+def test_oof_thresholds_returns_f1_and_youden_cutoffs(data):
+    from app.training.tuning import oof_threshold, oof_thresholds
+
+    X, y, groups = data
+    spec = light_specs(names=["random_forest"])["random_forest"]
+    best = tune(spec, X, y, groups, cv=3).best_params
+    both = oof_thresholds(spec, best, X, y, groups, cv=3)
+    assert set(both) == {"f1", "youden"}
+    assert 0 < both["f1"] < 1 and 0 < both["youden"] < 1
+    assert oof_threshold(spec, best, X, y, groups, cv=3) == both["f1"]
+    model = fit_best(spec, best, X, y, n_jobs=1)
+    m = evaluate(model, X, y, both["youden"])
+    assert m["recall"] > 0.8 and m["precision"] > 0.8
+
+
+def test_youden_cutoff_differs_from_f1_cutoff_when_imbalanced():
+    from app.training.models import ModelSpec
+    from sklearn.linear_model import LogisticRegression
+    from app.training.tuning import oof_thresholds
+
+    rng = np.random.default_rng(0)
+    y = np.array([1] * 100 + [0] * 1900)
+    X = rng.normal(size=(2000, 3)) + y[:, None] * 1.0
+    import pandas as pd
+    spec = ModelSpec("lr", LogisticRegression(), {"C": [1]})
+    cuts = oof_thresholds(spec, {"C": 1}, pd.DataFrame(X), y, cv=3)
+    assert cuts["f1"] > cuts["youden"]

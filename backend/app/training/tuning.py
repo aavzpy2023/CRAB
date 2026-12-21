@@ -134,15 +134,16 @@ def tune(
     return result
 
 
-def oof_threshold(
+def oof_thresholds(
     spec: ModelSpec, best_params: Dict[str, Any], X: pd.DataFrame, y: np.ndarray,
     groups: Optional[np.ndarray] = None, cv: int = 5, seed: int = 42, n_jobs: Optional[int] = None,
     stratify: bool = True,
-) -> float:
-    """Score cutoff that maximises F1 on out-of-fold predictions of the training set.
+) -> Dict[str, float]:
+    """Cutoffs from out-of-fold predictions of the training set: ``f1`` (maximises F1) and
+    ``youden`` (maximises sensitivity + specificity - 1, the criterion the authors report).
 
     Uses P(ncRNA) when the model has predict_proba, else the SVM margin (same scale as
-    ``evaluation.decision_scores``). Ties on the plateau resolve to its centre.
+    ``evaluation.decision_scores``). Ties on a plateau resolve to its centre.
     """
     from sklearn.metrics import f1_score
 
@@ -155,9 +156,23 @@ def oof_threshold(
     if method == "predict_proba":
         scores = scores[:, 1]
     candidates = np.unique(np.quantile(scores, np.linspace(0.01, 0.99, 197)))
-    f1s = np.array([f1_score(y, scores > t, zero_division=0) for t in candidates])
-    best = candidates[f1s >= f1s.max() - 1e-9]
-    return float(np.median(best))
+    positive, negative = y == 1, y == 0
+    f1s, youden = [], []
+    for t in candidates:
+        pred = scores > t
+        f1s.append(f1_score(y, pred, zero_division=0))
+        youden.append(pred[positive].mean() + (~pred[negative]).mean() - 1)
+
+    def centre(values):
+        values = np.asarray(values)
+        return float(np.median(candidates[values >= values.max() - 1e-9]))
+
+    return {"f1": centre(f1s), "youden": centre(youden)}
+
+
+def oof_threshold(*args, **kwargs) -> float:
+    """F1-maximising out-of-fold cutoff; see ``oof_thresholds``."""
+    return oof_thresholds(*args, **kwargs)["f1"]
 
 
 def fit_best(
