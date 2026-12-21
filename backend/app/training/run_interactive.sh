@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Interactive launcher for the model comparison: asks for the parameters (Enter keeps the
+# default in brackets), shows the final commands and starts them in a detached tmux session.
+# Usage, from backend/:  bash app/training/run_interactive.sh [--dry-run]
+# --dry-run prints the commands and does not start anything.
+set -euo pipefail
+
+PY="${PYTHON:-python}"
+DATA="app/training/datasets"
+RUNS="$DATA/runs"
+DRY=0
+[ "${1:-}" = "--dry-run" ] && DRY=1
+
+[ -d app/training ] || { echo "Run this from backend/" >&2; exit 1; }
+
+ask() {  # ask "question" "default" -> REPLY
+  local answer
+  read -r -p "$1 [$2]: " answer || answer=""
+  REPLY="${answer:-$2}"
+}
+
+ask_choice() {  # ask_choice "question" "default" "a b c" -> REPLY (re-asks until valid)
+  while true; do
+    ask "$1 ($3)" "$2"
+    for option in $3; do [ "$REPLY" = "$option" ] && return 0; done
+    echo "  choose one of: $3"
+  done
+}
+
+echo "== CRAB training launcher =="
+"$PY" --version
+"$PY" - <<'PYEOF' || { echo "Missing packages. Install: pip install numpy pandas scikit-learn joblib xgboost biopython" >&2; exit 1; }
+import importlib
+for name in ("numpy", "pandas", "sklearn", "joblib", "xgboost", "Bio"):
+    importlib.import_module(name)
+PYEOF
+echo "threads available: $(nproc 2>/dev/null || echo '?')"
+echo
+
+ask_choice "Which experiment?" "balanced" "balanced full both"
+MODE="$REPLY"
+
+ask "Models for the balanced run" "xgboost random_forest svm"; MODELS_BAL="$REPLY"
+ask "Models for the full (imbalanced) run" "xgboost random_forest"; MODELS_FULL="$REPLY"
+ask "Test fraction" "0.2"; TEST_SIZE="$REPLY"
+ask "CV folds" "5"; CV="$REPLY"
+ask "Hyper-parameter search: candidates per model ('all' = full grid)" "all"; N_ITER="$REPLY"
+ask "min-f1 (widen a grid edge only if CV F1 is below this)" "0.95"; MIN_F1="$REPLY"
+ask_choice "Stratify by class?" "yes" "yes no"; STRAT="$REPLY"
+ask "Min sequences of EACH class for per-species precision/F1" "10"; MIN_SP="$REPLY"
+ask "Seed" "42"; SEED="$REPLY"
+ask_choice "Score the authors' Bacteria.pkl as baseline?" "yes" "yes no"; BASE="$REPLY"
+DEFAULT_JOBS=$(( $(nproc 2>/dev/null || echo 4) - 2 )); [ "$DEFAULT_JOBS" -lt 1 ] && DEFAULT_JOBS=1
+ask "Threads (n-jobs)" "$DEFAULT_JOBS"; JOBS="$REPLY"
+ask "tmux session name" "crab_train"; SESSION="$REPLY"
+STAMP="$(date +%Y%m%d_%H%M)"
+
+common=(--test-size "$TEST_SIZE" --cv "$CV" --min-f1 "$MIN_F1" --min-species-n "$MIN_SP" --seed "$SEED" --n-jobs "$JOBS")
+[ "$N_ITER" != "all" ] && common+=(--n-iter "$N_ITER")
+[ "$STRAT" = "no" ] && common+=(--no-stratify)
+[ "$BASE" = "no" ] && common+=(--no-baseline)
+
+need() { [ -f "$1" ] || { echo "Missing file: $1" >&2; exit 1; }; }
+cmds=()
+add_run() {  # add_run name coding_fasta table models
+  need "$2"; need "$DATA/ncRNA.fasta"
+  local out="$RUNS/${1}_$STAMP"
+  cmds+=("$PY -m app.training.cli compare --coding_protein $2 --ncRNA $DATA/ncRNA.fasta --table $3 --models $4 --out $out ${common[*]} > $out.txt 2>&1")
+  echo "  $1 -> $out  (log: $out.txt)"
+}
+
+mkdir -p "$RUNS"
+echo; echo "Runs:"
+case "$MODE" in
+  balanced|both) add_run balanced "$DATA/cRNA.fasta" "$DATA/table.csv" "$MODELS_BAL" ;;
+esac
+case "$MODE" in
+  full|both) add_run full "$DATA/cRNA_full.fasta" "$DATA/table_full.csv" "$MODELS_FULL" ;;
+esac
+
+echo; echo "Commands:"
+printf '  %s\n' "${cmds[@]}"
+echo
+if [ "$DRY" = 1 ]; then echo "(dry run: nothing started)"; exit 0; fi
+
+tmux has-session -t "$SESSION" 2>/dev/null && { echo "tmux session '$SESSION' already exists" >&2; exit 1; }
+ask_choice "Start now?" "yes" "yes no"
+[ "$REPLY" = "yes" ] || { echo "Cancelled."; exit 0; }
+
+joined=$(printf '%s; ' "${cmds[@]}")
+tmux new-session -d -s "$SESSION" "$joined"
+echo "Started. Watch: tmux attach -t $SESSION (detach with Ctrl+b then d)"
+echo "Done when 'tmux ls' no longer lists $SESSION. Results: $RUNS/"
