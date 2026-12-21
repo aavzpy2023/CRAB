@@ -194,9 +194,35 @@ def _fingerprint(fasta_by_class: Mapping[str, bytes]) -> Dict[str, str]:
     return {name: hashlib.sha256(content).hexdigest() for name, content in sorted(fasta_by_class.items())}
 
 
+def sha256_file(path: str | Path) -> str:
+    """Digest of a file read in blocks, so a multi-GB FASTA does not land in memory."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+_META_ONLY_KEYS = ("parse_stats", "provenance")
+
+
+def _load_cached(path: Path, meta: Optional[Dict]) -> pd.DataFrame:
+    """Reads a cached table and puts the metadata back on ``attrs``.
+
+    ``read_csv`` cannot carry ``attrs``, so without this a run that reuses its table
+    reports no parse_stats and no provenance: the record of which data it used.
+    """
+    table = pd.read_csv(path)
+    for key in _META_ONLY_KEYS:
+        if meta and meta.get(key):
+            table.attrs[key] = meta[key]
+    return table
+
+
 def prepare_table(
     table_path: Optional[str | Path] = None,
     fasta_by_class: Optional[Mapping[str, bytes]] = None,
+    provenance: Optional[Dict] = None,
 ) -> Tuple[pd.DataFrame, str]:
     """Returns ``(table, status)``; status is ``loaded``, ``built`` or ``rebuilt``.
 
@@ -204,32 +230,45 @@ def prepare_table(
     - only ``fasta_by_class``: the table is built in memory (the web upload case).
     - both: a cached table is reused when the FASTA hashes stored next to it match;
       otherwise it is rebuilt from the FASTA and saved at ``table_path``.
+
+    ``provenance`` describes where the FASTA came from (and how a subsample was drawn).
+    It is stored beside the table and restored on reuse, so it reaches every run's config.
     """
     if table_path is None and fasta_by_class is None:
         raise ValueError("Provide a table or the FASTA files (one per class)")
     if fasta_by_class is None:
-        return pd.read_csv(table_path), "loaded"
+        path = Path(table_path)
+        meta_path = path.with_name(path.name + ".meta.json")
+        meta = json.loads(meta_path.read_text()) if meta_path.exists() else None
+        return _load_cached(path, meta), "loaded"
     if fasta_by_class.keys() != CLASS_TO_LABEL.keys():
         raise ValueError(f"Both classes are required: {sorted(CLASS_TO_LABEL)}")
     if table_path is None:
-        return build_table(fasta_by_class), "built"
+        table = build_table(fasta_by_class)
+        if provenance:
+            table.attrs["provenance"] = provenance
+        return table, "built"
     path = Path(table_path)
     meta_path = path.with_name(path.name + ".meta.json")
     fingerprint = _fingerprint(fasta_by_class)
     status = "built"
     if path.exists():
-        cached = json.loads(meta_path.read_text()) if meta_path.exists() else None
-        if cached is not None:
-            cached = {k: v for k, v in cached.items() if k != "parse_stats"}
+        meta = json.loads(meta_path.read_text()) if meta_path.exists() else None
+        cached = {k: v for k, v in meta.items() if k not in _META_ONLY_KEYS} if meta else None
         if cached == fingerprint:
-            return pd.read_csv(path), "loaded"
+            return _load_cached(path, meta), "loaded"
         status = "rebuilt"
         logger.warning("%s does not match the given FASTA files; rebuilding it", path)
     table = build_table(fasta_by_class)
+    if provenance:
+        table.attrs["provenance"] = provenance
     path.parent.mkdir(parents=True, exist_ok=True)
     save_table(table, path)
-    meta_path.write_text(json.dumps(
-        {**fingerprint, "parse_stats": table.attrs.get("parse_stats", {})}, indent=2))
+    meta_path.write_text(json.dumps({
+        **fingerprint,
+        "parse_stats": table.attrs.get("parse_stats", {}),
+        "provenance": provenance or {},
+    }, indent=2))
     return table, status
 
 

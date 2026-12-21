@@ -1,11 +1,13 @@
 """Command line: ``python -m app.training.cli build-table|compare ...`` (run from backend/)."""
 import argparse
+import hashlib
 from pathlib import Path
 
 import pandas as pd
 
 from app.training.dataset import (
-    CLASS_TO_LABEL, build_table, group_summary, prepare_table, sample_fasta_records, save_table, split_xy,
+    CLASS_TO_LABEL, build_table, group_summary, prepare_table, sample_fasta_records, save_table,
+    sha256_file, split_xy,
 )
 from app.training.models import MODEL_NAMES
 from app.training.estimate import count_fasta_records, estimate, measure_fit_times
@@ -29,6 +31,12 @@ def main(argv=None) -> int:
     comp.add_argument("--neg-ratio", type=float, default=None,
                       help="use a random sample of coding_protein with this many sequences per ncRNA "
                            "(default: all). Streams the FASTA, so huge files are fine")
+    comp.add_argument("--sample-seed", type=int, default=None,
+                      help="seed of the --neg-ratio sample (default: --seed). Give it to keep the "
+                           "sample fixed while changing the split seed, which --seed would also move")
+    comp.add_argument("--save-sample", default=None,
+                      help="write the --neg-ratio sample to this FASTA, so the exact subset used "
+                           "can be archived and shared")
     comp.add_argument("--stratify", action=argparse.BooleanOptionalAction, default=True,
                       help="keep class proportions in the split and the CV folds (default: on)")
     comp.add_argument("--min-species-n", type=int, default=10,
@@ -85,18 +93,37 @@ def main(argv=None) -> int:
         parser.error("give both --coding_protein and --ncRNA, or neither")
     if not args.table and not all(fasta_args.values()):
         parser.error("give --table, or both FASTA files")
-    fasta = None
+    fasta, provenance = None, {}
     if all(fasta_args.values()):
         fasta = {cls: Path(p).read_bytes() for cls, p in fasta_args.items() if cls != "coding_protein"}
+        source = Path(fasta_args["coding_protein"])
         if args.neg_ratio is None:
-            fasta["coding_protein"] = Path(fasta_args["coding_protein"]).read_bytes()
+            fasta["coding_protein"] = source.read_bytes()
         else:
             k = round(args.neg_ratio * count_fasta_records(fasta_args["ncRNA"]))
-            fasta["coding_protein"] = sample_fasta_records(fasta_args["coding_protein"], k, args.seed)
-            print(f"coding_protein: sampled {k} sequences ({args.neg_ratio:g} per ncRNA)")
-    elif args.neg_ratio is not None:
-        print("note: --neg-ratio only applies when building from FASTA; the table is used as is")
-    table, status = prepare_table(args.table, fasta)
+            sample_seed = args.seed if args.sample_seed is None else args.sample_seed
+            fasta["coding_protein"] = sample_fasta_records(source, k, sample_seed)
+            provenance["subsample"] = {
+                "class": "coding_protein",
+                "sampler": "app.training.dataset.sample_fasta_records (reservoir, random.Random)",
+                "seed": sample_seed, "k": k, "neg_ratio": args.neg_ratio,
+                "source": str(source.resolve()), "source_sha256": sha256_file(source),
+            }
+            print(f"coding_protein: sampled {k} sequences ({args.neg_ratio:g} per ncRNA), seed {sample_seed}")
+            if args.save_sample:
+                out_path = Path(args.save_sample)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_bytes(fasta["coding_protein"])
+                provenance["subsample"]["saved_to"] = str(out_path.resolve())
+                print(f"sample written: {out_path.resolve()}")
+        provenance["fasta_sha256"] = {cls: hashlib.sha256(b).hexdigest() for cls, b in sorted(fasta.items())}
+        provenance["source_paths"] = {cls: str(Path(p).resolve()) for cls, p in sorted(fasta_args.items())}
+    else:
+        if args.neg_ratio is not None:
+            print("note: --neg-ratio only applies when building from FASTA; the table is used as is")
+        if args.save_sample:
+            parser.error("--save-sample needs the FASTA files and --neg-ratio")
+    table, status = prepare_table(args.table, fasta, provenance or None)
     summary = group_summary(table)
     print(f"table {status}: {summary}")
     for cls, st in (table.attrs.get("parse_stats") or {}).items():
@@ -114,6 +141,12 @@ def main(argv=None) -> int:
     sp = result.config["species_summary"]
     print(f"species: {sp}")
     print(result.results.drop(columns=["best_params", "grid_edges"]).round(4).to_string(index=False))
+    for row in result.results.itertuples():
+        if row.f1 < row.f1_default:
+            print(f"WARNING: {row.model} scores F1 {row.f1:.4f} at its chosen cutoff {row.threshold:.6g} but "
+                  f"{row.f1_default:.4f} at the default {row.default_threshold:g}. The cutoff is picked on "
+                  "out-of-fold TRAIN predictions, so a small gap can be chance, but a large one means the "
+                  "cutoff did not transfer: check it before reporting or deploying this model.")
     return 0
 
 

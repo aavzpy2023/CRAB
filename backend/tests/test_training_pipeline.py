@@ -216,6 +216,74 @@ def test_cli_neg_ratio_samples_the_coding_class(tmp_path, capsys):
     assert len(pd.read_csv(tmp_path / "t.csv")) == 120
 
 
+def _compare_argv(tmp_path, out, *extra):
+    return ["compare", "--coding_protein", str(tmp_path / "coding.fa"), "--ncRNA", str(tmp_path / "ncrna.fa"),
+            "--table", str(tmp_path / "t.csv"), "--out", str(out), "--cv", "3",
+            "--models", "random_forest", "--neg-ratio", "2", *extra]
+
+
+def test_subsample_is_saved_and_its_provenance_recorded(tmp_path):
+    """Without the seed, the source hash and the sample itself, a balanced run cannot be
+    traced back to the data it used: that is what has to be declared in a paper."""
+    from app.training.dataset import sha256_file
+    from app.utils.fasta_parser import parse_fasta_bytes
+
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(200, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    out, sample = tmp_path / "run", tmp_path / "sample" / "coding_sample.fa"
+    assert main(_compare_argv(tmp_path, out, "--save-sample", str(sample), "--sample-seed", "7")) == 0
+
+    assert len(parse_fasta_bytes(sample.read_bytes())) == 80
+    sub = json.loads((out / "run_config.json").read_text())["provenance"]["subsample"]
+    assert sub["seed"] == 7 and sub["k"] == 80 and sub["neg_ratio"] == 2
+    assert sub["source_sha256"] == sha256_file(tmp_path / "coding.fa")
+    assert sub["saved_to"] == str(sample.resolve())
+    assert "sample_fasta_records" in sub["sampler"]
+
+
+def test_sample_seed_is_independent_of_the_split_seed(tmp_path):
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(200, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    samples = {}
+    for split_seed in ("1", "2"):
+        path = tmp_path / f"s{split_seed}.fa"
+        assert main(_compare_argv(tmp_path, tmp_path / f"run{split_seed}", "--save-sample", str(path),
+                                  "--sample-seed", "7", "--seed", split_seed)) == 0
+        samples[split_seed] = path.read_bytes()
+        (tmp_path / "t.csv").unlink()
+    assert samples["1"] == samples["2"]
+
+    other = tmp_path / "other.fa"
+    assert main(_compare_argv(tmp_path, tmp_path / "run3", "--save-sample", str(other), "--sample-seed", "8")) == 0
+    assert other.read_bytes() != samples["1"]
+
+
+def test_provenance_and_parse_stats_survive_a_reused_table(tmp_path):
+    """read_csv drops ``attrs``, so a run that reuses its cached table used to report
+    neither, losing the record of which data produced it."""
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(200, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    first, second = tmp_path / "run1", tmp_path / "run2"
+    assert main(_compare_argv(tmp_path, first, "--sample-seed", "7")) == 0
+    assert main(_compare_argv(tmp_path, second, "--sample-seed", "7")) == 0
+
+    for out in (first, second):
+        config = json.loads((out / "run_config.json").read_text())
+        assert config["provenance"]["subsample"]["seed"] == 7
+        assert config["parse_stats"]["ncRNA"]["kept"] == 40
+
+
+def test_out_of_fold_scores_are_saved_for_every_model(tmp_path):
+    """Re-deriving a cutoff otherwise costs a full cross_val_predict, the most expensive
+    part of a run after the search."""
+    X, y, groups = split_xy(synthetic_table(60))
+    out = tmp_path / "run"
+    result = pipeline.compare_models(X, y, groups, ["random_forest"], cv=3, output_dir=out)
+    saved = np.load(out / "oof" / "random_forest.npz")
+    assert saved["scores"].shape == saved["y"].shape
+    assert len(saved["y"]) == result.config["n_train"]  # the split is by species, not an exact 20 %
+
+
 def test_each_model_is_saved_as_soon_as_it_finishes(tmp_path, monkeypatch):
     X, y, g = split_xy(synthetic_table(n_per_class=60))
     calls = {"n": 0}
