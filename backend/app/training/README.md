@@ -46,11 +46,11 @@ flowchart TD
 
 ## Running it
 
-From `backend/`, with `numpy pandas scikit-learn joblib xgboost biopython pydantic` installed and the FASTA files in `app/training/datasets/` (`cRNA.fasta`, `ncRNA.fasta`, and `cRNA_full.fasta` for the imbalanced experiment):
+From `backend/`, with `numpy pandas scikit-learn joblib xgboost biopython pydantic` installed and the FASTA files in `app/training/datasets/` (`ncRNA.fasta` and `cRNA_full.fasta`):
 
 ```bash
-bash app/training/run_interactive.sh            # asks for every parameter, starts a detached tmux session
-bash app/training/run_experiment.sh balanced    # non-interactive: balanced | full | both
+bash app/training/run_experiment.sh both --dry-run   # the paper's two runs, parameters fixed: balanced | full | both
+bash app/training/run_interactive.sh                 # asks for every parameter, to explore other settings
 python -m app.training.cli estimate --table app/training/datasets/table.csv \
     --coding_protein app/training/datasets/cRNA_full.fasta --ncRNA app/training/datasets/ncRNA.fasta
 python -m app.training.cli compare --help       # every option
