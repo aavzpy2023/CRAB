@@ -1,0 +1,6 @@
+table loaded: {'rows': 4284567, 'rows_with_group': 4284567, 'groups': 1901, 'groups_in_both_classes': 1552}
+coding_protein: kept 4254371, EXCLUDED 7 with characters outside ACGTUN {'K': 5, 'W': 2, 'S': 1, 'Y': 1, 'R': 2} and 0 shorter than 3 nt
+species: {'groups': 1901, 'min_n': 10, 'eligible_groups': 835, 'single_class_groups': 349, 'sequences_per_group': {'min': 1, 'median': 1099.0, 'max': 56145}, 'largest_group_share': 0.013104007942926321}
+  model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall     f1    mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
+xgboost 0.9579     0.4926            0.0004                0.5    0.9995     0.9735  0.9495 0.9614 0.9612   0.9997  0.9863             0.9742          0.9495      0.9617            0.4602         0.9929     0.6289          False
+WARNING: xgboost scores F1 0.9614 at its chosen cutoff 0.492562 but 0.9617 at the default 0.5. The cutoff is picked on out-of-fold TRAIN predictions, so a small gap can be chance, but a large one means the cutoff did not transfer: check it before reporting or deploying this model.

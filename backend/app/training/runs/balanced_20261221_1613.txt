@@ -1,0 +1,9 @@
+coding_protein: sampled 30196 sequences (1 per ncRNA), seed 42
+sample written: /home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/cRNA_sample_seed42.fasta
+table built: {'rows': 60392, 'rows_with_group': 60392, 'groups': 1709, 'groups_in_both_classes': 1419}
+species: {'groups': 1709, 'min_n': 10, 'eligible_groups': 756, 'single_class_groups': 290, 'sequences_per_group': {'min': 1, 'median': 23.0, 'max': 770}, 'largest_group_share': 0.012750033116969135}
+        model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall     f1    mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
+      xgboost 0.9873     0.5860            0.5860                0.5    0.9875     0.9868  0.9883 0.9875 0.9750   0.9993  0.9993             0.9849          0.9898      0.9873            0.9868         0.9883     0.9875          False
+random_forest 0.9762     0.5640            0.5640                0.5    0.9788     0.9740  0.9838 0.9789 0.9576   0.9984  0.9983             0.9686          0.9888      0.9786            0.9740         0.9838     0.9789          False
+          svm 0.9802     0.0429            0.0429                0.0    0.9802     0.9756  0.9850 0.9803 0.9604   0.9979  0.9977             0.9744          0.9864      0.9804            0.9756         0.9850     0.9803          False
+WARNING: svm scores F1 0.9803 at its chosen cutoff 0.0428689 but 0.9804 at the default 0. The cutoff is picked on out-of-fold TRAIN predictions, so a small gap can be chance, but a large one means the cutoff did not transfer: check it before reporting or deploying this model.
