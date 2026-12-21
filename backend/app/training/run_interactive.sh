@@ -5,7 +5,8 @@
 # --dry-run prints the commands and does not start anything.
 set -euo pipefail
 
-PY="${PYTHON:-python}"
+# Absolute path: tmux may start with another PATH (e.g. conda base) and pick the wrong python.
+PY="$(command -v "${PYTHON:-python}")" || { echo "python not found" >&2; exit 1; }
 DATA="app/training/datasets"
 RUNS="$DATA/runs"
 DRY=0
@@ -109,6 +110,12 @@ ask_choice "Start now?" "yes" "yes no"
 [ "$REPLY" = "yes" ] || { echo "Cancelled."; exit 0; }
 
 joined=$(printf '%s; ' "${cmds[@]}")
-tmux new-session -d -s "$SESSION" "$joined"
+tmux new-session -d -s "$SESSION" -c "$PWD" "$joined"
+sleep 5
+if ! tmux has-session -t "$SESSION" 2>/dev/null; then
+  echo "The tmux session ended within 5 s: the run probably failed at start. First log lines:" >&2
+  for f in "$RUNS"/*_"$STAMP".txt; do echo "--- $f" >&2; head -n 15 "$f" >&2; done
+  exit 1
+fi
 echo "Started. Watch: tmux attach -t $SESSION (detach with Ctrl+b then d)"
 echo "Done when 'tmux ls' no longer lists $SESSION. Results: $RUNS/"
