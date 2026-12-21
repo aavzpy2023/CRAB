@@ -146,3 +146,27 @@ def test_stratify_keeps_class_ratio_and_unstratified_split_is_grouped():
     assert 0.05 <= y[test].mean() <= 0.2
     train, test = train_test_indices(y, groups, 0.2, seed=1, stratify=False)
     assert not set(groups[train]) & set(groups[test])
+
+
+def test_species_report_and_per_species_outputs(tmp_path):
+    from app.training.dataset import fold_class_counts, species_report
+    from app.training.evaluation import per_species_metrics
+
+    y = np.array([0, 0, 0, 1, 1, 1, 1, 0])
+    groups = np.array(["a", "a", "a", "b", "b", "b", "b", "c"])
+    summary, counts = species_report(y, groups, min_n=2)
+    assert summary["groups"] == 3 and summary["single_class_groups"] == 3 and summary["eligible_groups"] == 0
+    assert summary["largest_group_share"] == pytest.approx(0.5)
+    assert fold_class_counts(np.array([0, 1] * 10), None, 5, 0, True)[0]["n_ncRNA"] == 2
+
+    pred = np.array([0, 0, 1, 1, 1, 0, 1, 0])
+    table = per_species_metrics(y, pred, groups, min_n=2).set_index("group")
+    assert table.loc["b", "recall_ncRNA"] == pytest.approx(0.75) and np.isnan(table.loc["b", "f1"])
+    assert table.loc["a", "recall_coding"] == pytest.approx(2 / 3)
+
+    X, y2, g = split_xy(synthetic_table(n_per_class=60))
+    result = pipeline.compare_models(X, y2, g, model_names=["random_forest"], cv=3, min_species_n=3,
+                                     output_dir=tmp_path)
+    assert (tmp_path / "species_counts.csv").is_file()
+    assert (tmp_path / "per_species_random_forest.csv").is_file()
+    assert "species_summary" in result.config and len(result.config["cv_fold_class_counts"]) == 3

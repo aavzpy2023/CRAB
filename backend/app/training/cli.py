@@ -26,6 +26,8 @@ def main(argv=None) -> int:
         comp.add_argument(f"--{cls}", help=f"FASTA of class {cls} (builds the table when needed)")
     comp.add_argument("--stratify", action=argparse.BooleanOptionalAction, default=True,
                       help="keep class proportions in the split and the CV folds (default: on)")
+    comp.add_argument("--min-species-n", type=int, default=10,
+                      help="sequences of EACH class a species needs to get precision/F1 in the per-species table")
     comp.add_argument("--baseline", default=str(DEFAULT_BASELINE),
                       help="authors' xgboost Booster scored on the same test (default: app/models/Bacteria.pkl)")
     comp.add_argument("--no-baseline", action="store_true")
@@ -60,9 +62,11 @@ def main(argv=None) -> int:
     baseline = None if args.no_baseline or not Path(args.baseline).exists() else args.baseline
     result = compare_models(
         X, y, groups, args.models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
-        stratify=args.stratify, baseline_model=baseline,
+        stratify=args.stratify, min_species_n=args.min_species_n, baseline_model=baseline,
         seed=args.seed, n_jobs=args.n_jobs, output_dir=args.out,
     )
+    sp = result.config["species_summary"]
+    print(f"species: {sp}")
     print(result.results.drop(columns=["best_params", "grid_edges"]).round(4).to_string(index=False))
     return 0
 

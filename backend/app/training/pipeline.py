@@ -1,7 +1,7 @@
 """Tune every model on the training split, refit with its best parameters, compare on the test split."""
 import json
 import platform
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -11,8 +11,10 @@ import pandas as pd
 import sklearn
 import xgboost
 
-from app.training.dataset import train_test_indices
-from app.training.evaluation import BoosterBaseline, default_threshold, evaluate
+from app.training.dataset import fold_class_counts, species_report, train_test_indices
+from app.training.evaluation import (
+    BoosterBaseline, decision_scores, default_threshold, evaluate, per_species_metrics,
+)
 from app.training.models import get_model_specs
 from app.training.tuning import TuningResult, default_n_jobs, fit_best, oof_threshold, tune
 
@@ -27,6 +29,8 @@ class ComparisonResult:
     models: Dict[str, Any]
     tuning: Dict[str, TuningResult]
     config: Dict[str, Any]
+    per_species: Dict[str, pd.DataFrame] = field(default_factory=dict)
+    species_counts: Optional[pd.DataFrame] = None
 
 
 def compare_models(
@@ -42,6 +46,7 @@ def compare_models(
     n_jobs: Optional[int] = None,
     min_f1: float = 0.95,
     stratify: bool = True,
+    min_species_n: int = 10,
     baseline_model: Optional[str | Path] = None,
     output_dir: Optional[str | Path] = None,
 ) -> ComparisonResult:
@@ -56,6 +61,15 @@ def compare_models(
     X_train, y_train = X.iloc[train_idx], y[train_idx]
     X_test, y_test = X.iloc[test_idx], y[test_idx]
     g_train = groups[train_idx] if groups is not None else None
+    g_test = groups[test_idx] if groups is not None else None
+    species_summary, species_counts = species_report(y, groups, min_species_n)
+    fold_counts = fold_class_counts(y_train, g_train, cv, seed, stratify)
+    per_species: Dict[str, pd.DataFrame] = {}
+
+    def add_per_species(name, model, threshold):
+        if g_test is not None:
+            pred = (decision_scores(model, X_test) > threshold).astype(int)
+            per_species[name] = per_species_metrics(y_test, pred, g_test, min_species_n)
 
     rows, models, tuning = [], {}, {}
     for name, spec in get_model_specs(seed, model_names).items():
@@ -70,6 +84,7 @@ def compare_models(
             **{f"{k}_default": at_default[k] for k in ("precision", "recall", "f1")},
             "grid_edges": result.edge_params, "grid_extended": result.extended,
         })
+        add_per_species(name, model, threshold)
         models[name], tuning[name] = model, result
 
     if baseline_model is not None:
@@ -80,9 +95,10 @@ def compare_models(
             **evaluate(baseline, X_test, y_test, AUTHORS_THRESHOLD),
             **{f"{k}_default": at_default[k] for k in ("precision", "recall", "f1")},
         })
+        add_per_species("authors_baseline", baseline, AUTHORS_THRESHOLD)
 
     config = {
-        "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "stratify": stratify, "baseline_model": str(baseline_model) if baseline_model else None,
+        "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "min_species_n": min_species_n, "species_summary": species_summary, "cv_fold_class_counts": fold_counts, "stratify": stratify, "baseline_model": str(baseline_model) if baseline_model else None,
         "grouped_split": groups is not None,
         "n_train": int(len(train_idx)), "n_test": int(len(test_idx)),
         "train_class_counts": {int(k): int(v) for k, v in zip(*np.unique(y_train, return_counts=True))},
@@ -90,7 +106,7 @@ def compare_models(
         "versions": {"python": platform.python_version(), "scikit-learn": sklearn.__version__,
                      "xgboost": xgboost.__version__, "numpy": np.__version__, "pandas": pd.__version__},
     }
-    comparison = ComparisonResult(pd.DataFrame(rows), models, tuning, config)
+    comparison = ComparisonResult(pd.DataFrame(rows), models, tuning, config, per_species, species_counts)
     if output_dir is not None:
         save_comparison(comparison, output_dir)
     return comparison
@@ -103,6 +119,10 @@ def save_comparison(comparison: ComparisonResult, output_dir: str | Path) -> Non
     best = {n: t.best_params for n, t in comparison.tuning.items()}
     (out / "best_params.json").write_text(json.dumps(best, indent=2, default=str))
     (out / "run_config.json").write_text(json.dumps(comparison.config, indent=2))
+    if comparison.species_counts is not None:
+        comparison.species_counts.to_csv(out / "species_counts.csv", index=False)
+    for name, table in comparison.per_species.items():
+        table.to_csv(out / f"per_species_{name}.csv", index=False)
     for name, model in comparison.models.items():
         joblib.dump(model, out / "models" / f"{name}.joblib")
         comparison.tuning[name].cv_results.to_csv(out / f"cv_results_{name}.csv", index=False)

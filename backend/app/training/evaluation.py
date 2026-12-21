@@ -2,6 +2,7 @@
 from typing import Dict, Optional
 
 import numpy as np
+import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.metrics import (
     accuracy_score, average_precision_score, f1_score, matthews_corrcoef,
@@ -51,3 +52,26 @@ class BoosterBaseline:
 
         p = self.booster.predict(xgb.DMatrix(X))
         return np.column_stack([1 - p, p])
+
+
+def per_species_metrics(y: np.ndarray, pred: np.ndarray, groups: np.ndarray, min_n: int = 10) -> pd.DataFrame:
+    """Per-group metrics on the test set. Positive class = ncRNA.
+
+    Recall of each class (ncRNA recall, coding recall) always; precision and F1 only
+    for groups with at least ``min_n`` sequences of both classes (``eligible``).
+    """
+    rows = []
+    for group in np.unique(groups):
+        m = groups == group
+        yt, yp = y[m], pred[m]
+        n1, n0 = int((yt == 1).sum()), int((yt == 0).sum())
+        row = {
+            "group": group, "n_coding": n0, "n_ncRNA": n1,
+            "recall_ncRNA": float((yp[yt == 1] == 1).mean()) if n1 else np.nan,
+            "recall_coding": float((yp[yt == 0] == 0).mean()) if n0 else np.nan,
+            "eligible": n1 >= min_n and n0 >= min_n,
+        }
+        row["precision"] = precision_score(yt, yp, zero_division=0) if row["eligible"] else np.nan
+        row["f1"] = f1_score(yt, yp, zero_division=0) if row["eligible"] else np.nan
+        rows.append(row)
+    return pd.DataFrame(rows)

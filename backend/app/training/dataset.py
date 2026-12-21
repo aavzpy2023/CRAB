@@ -183,3 +183,38 @@ def prepare_table(
     save_table(table, path)
     meta_path.write_text(json.dumps(fingerprint, indent=2))
     return table, status
+
+
+def species_report(y: np.ndarray, groups: Optional[np.ndarray], min_n: int = 10) -> Tuple[Dict, pd.DataFrame]:
+    """Sequences per group and class. Nothing is filtered: this only describes the data.
+
+    Returns ``(summary, table)``; ``table`` has one row per group with ``n_coding``,
+    ``n_ncRNA`` and ``eligible`` (both classes have at least ``min_n`` sequences).
+    """
+    if groups is None:
+        return {"groups": 0}, pd.DataFrame(columns=["group", "n_coding", "n_ncRNA", "eligible"])
+    counts = pd.crosstab(pd.Series(groups, name="group"), pd.Series(y, name="label"))
+    counts = counts.reindex(columns=[0, 1], fill_value=0).rename(columns={0: "n_coding", 1: "n_ncRNA"})
+    counts["eligible"] = (counts["n_coding"] >= min_n) & (counts["n_ncRNA"] >= min_n)
+    total = counts[["n_coding", "n_ncRNA"]].sum(axis=1)
+    summary = {
+        "groups": int(len(counts)), "min_n": min_n, "eligible_groups": int(counts["eligible"].sum()),
+        "single_class_groups": int(((counts["n_coding"] == 0) | (counts["n_ncRNA"] == 0)).sum()),
+        "sequences_per_group": {"min": int(total.min()), "median": float(total.median()), "max": int(total.max())},
+        "largest_group_share": float(total.max() / total.sum()),
+    }
+    return summary, counts.reset_index()
+
+
+def fold_class_counts(y, groups, cv, seed, stratify):
+    """Class counts of each CV validation fold; warns when a fold lacks a class."""
+    from app.training.tuning import make_folds
+
+    placeholder = np.zeros(len(y))
+    rows = []
+    for i, (_, val) in enumerate(make_folds(groups, cv, seed, stratify).split(placeholder, y, groups)):
+        n1 = int(y[val].sum())
+        rows.append({"fold": i, "n_coding": int(len(val) - n1), "n_ncRNA": n1})
+        if n1 == 0 or n1 == len(val):
+            logger.warning("CV fold %d contains a single class", i)
+    return rows
