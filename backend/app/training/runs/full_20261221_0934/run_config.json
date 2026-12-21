@@ -1,0 +1,90 @@
+{
+  "seed": 42,
+  "n_jobs": 46,
+  "test_size": 0.2,
+  "cv": 5,
+  "scoring": "f1",
+  "n_iter": null,
+  "min_f1": 0.95,
+  "min_species_n": 10,
+  "species_summary": {
+    "groups": 1901,
+    "min_n": 10,
+    "eligible_groups": 835,
+    "single_class_groups": 349,
+    "sequences_per_group": {
+      "min": 1,
+      "median": 1099.0,
+      "max": 56145
+    },
+    "largest_group_share": 0.013104007942926321
+  },
+  "cv_fold_class_counts": [
+    {
+      "fold": 0,
+      "n_coding": 680693,
+      "n_ncRNA": 4831
+    },
+    {
+      "fold": 1,
+      "n_coding": 680707,
+      "n_ncRNA": 4827
+    },
+    {
+      "fold": 2,
+      "n_coding": 680693,
+      "n_ncRNA": 4837
+    },
+    {
+      "fold": 3,
+      "n_coding": 680698,
+      "n_ncRNA": 4832
+    },
+    {
+      "fold": 4,
+      "n_coding": 680696,
+      "n_ncRNA": 4828
+    }
+  ],
+  "stratify": true,
+  "class_balance": "auto",
+  "pos_weight": 140.902,
+  "parse_stats": {
+    "ncRNA": {
+      "kept": 30196,
+      "skipped_invalid": 0,
+      "skipped_short": 0,
+      "offending_chars": {}
+    },
+    "coding_protein": {
+      "kept": 4254371,
+      "skipped_invalid": 7,
+      "skipped_short": 0,
+      "offending_chars": {
+        "K": 5,
+        "W": 2,
+        "S": 1,
+        "Y": 1,
+        "R": 2
+      }
+    }
+  },
+  "grouped_split": true,
+  "n_train": 3427642,
+  "n_test": 856925,
+  "train_class_counts": {
+    "0": 3403487,
+    "1": 24155
+  },
+  "test_class_counts": {
+    "0": 850884,
+    "1": 6041
+  },
+  "versions": {
+    "python": "3.11.18",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.2.0",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2"
+  }
+}
