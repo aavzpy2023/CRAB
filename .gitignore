@@ -232,4 +232,5 @@ node_modules/
 *.kate-swp
 
 # Training data and run outputs (large, regenerated)
-backend/app/training/datasets/
+backend/app/training/datasets/*
+!backend/app/training/datasets/.gitkeep
