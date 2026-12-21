@@ -30,9 +30,9 @@ ask_choice() {  # ask_choice "question" "default" "a b c" -> REPLY (re-asks unti
 
 echo "== CRAB training launcher =="
 "$PY" --version
-"$PY" - <<'PYEOF' || { echo "Missing packages. Install: pip install numpy pandas scikit-learn joblib xgboost biopython" >&2; exit 1; }
+"$PY" - <<'PYEOF' || { echo "Missing packages. Install: pip install numpy pandas scikit-learn joblib xgboost biopython pydantic" >&2; exit 1; }
 import importlib
-for name in ("numpy", "pandas", "sklearn", "joblib", "xgboost", "Bio"):
+for name in ("numpy", "pandas", "sklearn", "joblib", "xgboost", "Bio", "pydantic"):
     importlib.import_module(name)
 PYEOF
 echo "threads available: $(nproc 2>/dev/null || echo '?')"
