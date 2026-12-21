@@ -40,9 +40,14 @@ echo
 ask_choice "Which experiment?" "balanced" "balanced full both"
 MODE="$REPLY"
 
-ask "Models for the balanced run" "xgboost random_forest svm"; MODELS_BAL="$REPLY"
-ask "Models for the full (imbalanced) run" "xgboost random_forest"; MODELS_FULL="$REPLY"
-ask "Full run: coding_protein sequences per ncRNA ('all' = every CDS in cRNA_full.fasta, or a number such as 10)" "all"; RATIO="$REPLY"
+MODELS_BAL=""; MODELS_FULL=""; RATIO="all"
+if [ "$MODE" = balanced ] || [ "$MODE" = both ]; then
+  ask "Models for the balanced run" "xgboost random_forest svm"; MODELS_BAL="$REPLY"
+fi
+if [ "$MODE" = full ] || [ "$MODE" = both ]; then
+  ask "Models for the full (imbalanced) run" "xgboost random_forest"; MODELS_FULL="$REPLY"
+  ask "Full run: coding_protein sequences per ncRNA ('all' = every CDS in cRNA_full.fasta, or a number such as 10)" "all"; RATIO="$REPLY"
+fi
 ask "Test fraction" "0.2"; TEST_SIZE="$REPLY"
 ask "CV folds" "5"; CV="$REPLY"
 ask "Hyper-parameter search: candidates per model ('all' = full grid)" "all"; N_ITER="$REPLY"
