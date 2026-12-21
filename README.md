@@ -34,6 +34,7 @@
 │   ├── app/
 │   │   ├── models/          # Serialized Models (.pkl / .joblib)
 │   │   ├── schemas/         # Primitive-bound Pydantic DTOs
+│   │   ├── training/        # Model comparison (XGBoost / RF / SVM), see its README
 │   │   └── utils/           # Codon Feature Extraction & Stream Parsers
 │   └── tests/               # Military-Grade Pytest Suite (Hexagonal Mocks)
 ├── frontend/                # React 19 + Vite Single Page Application
@@ -99,6 +100,10 @@ pip install -r requirements.txt
 
 python cli.py --input sequences.fasta --output predictions.csv
 ```
+
+## 🧪 Model Training
+
+The XGBoost / Random Forest / SVM comparison lives in [`backend/app/training/`](backend/app/training/README.md) (pipeline diagram, steps and how to run it).
 
 ## 🛡️ API Endpoints
 
