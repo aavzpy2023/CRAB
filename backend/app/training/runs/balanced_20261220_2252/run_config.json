@@ -47,7 +47,6 @@
     }
   ],
   "stratify": true,
-  "baseline_model": null,
   "grouped_split": true,
   "n_train": 48324,
   "n_test": 12068,
@@ -65,5 +64,7 @@
     "xgboost": "3.2.0",
     "numpy": "2.4.6",
     "pandas": "3.1.2"
-  }
+  },
+  "class_balance": "none",
+  "pos_weight": null
 }

@@ -19,10 +19,10 @@ flowchart TD
     G -- yes --> H["Widen the grid once<br/>(same rule for every model)"]
     H --> F
     G -- no --> I["Cut-off, per model<br/>out-of-fold predictions on train<br/>F1-max (main) and Youden"]
+    CB["--class-balance auto/tune<br/>weights the minority class<br/>(imbalanced runs only)"] -.-> F
     I --> J["Final fit on the whole train"]
     J --> K["Single evaluation on test"]
     TEST --> K
-    BASE["Authors' Bacteria.pkl<br/>cut-off 0.546569"] --> K
 
     K --> L["Metrics: precision, recall, F1<br/>(+ MCC, ROC-AUC, PR-AUC)<br/>at the OOF cut-off and at the default cut-off"]
     K --> M["Per-species metrics<br/>(precision/F1 only for species with<br/>enough sequences of both classes)"]
@@ -39,7 +39,7 @@ flowchart TD
 5. **Hyper-parameters.** Grid search with 5-fold CV on the train set (same stratification and grouping), scored by F1. Grids: XGBoost 72 combinations, Random Forest 36, SVM 12 (with standardisation). The full grid is always searched. If the best value is on a numeric grid edge and its CV F1 is below `--min-f1` (0.95), the grid is widened once, the same for every model. For an imbalanced run, `--class-balance auto|tune` weights the minority class (`scale_pos_weight` for XGBoost, `class_weight` for RF/SVM); `tune` adds it to the grid and so doubles it. Off by default, since the balanced experiment does not need it.
 6. **Cut-off.** With the chosen parameters, a separate CV gives out-of-fold predictions on the train set. The cut-off that maximises F1 is the main one; the Youden cut-off (the authors' criterion) is reported next to it. The SVM uses its margin.
 7. **Final fit.** Each model is refitted on the whole train set.
-8. **Evaluation.** One pass on the test set: precision, recall and F1 at the OOF cut-off and at the default cut-off (0.5; 0 for the SVM margin), plus MCC, ROC-AUC and PR-AUC. With an explicit `--baseline` the authors' `Bacteria.pkl` is also scored on the same test at its own cut-off, but it is off by default: it was probably trained on these sequences, so its scores are optimistic and must not go in a comparison table.
+8. **Evaluation.** One pass on the test set: precision, recall and F1 at the OOF cut-off and at the default cut-off (0.5; 0 for the SVM margin), plus MCC, ROC-AUC and PR-AUC.
 9. **Per species.** On the test set, recall of each class per species; precision and F1 only for species with at least `--min-species-n` sequences of each class.
 10. **Outputs.** `results.csv`, `best_params.json`, `run_config.json`, `species_counts.csv`, `per_species_<model>.csv`, `cv_results_<model>.csv` and `models/` (`<model>.joblib`, plus `xgboost_booster.pkl` in the format of `Bacteria.pkl`). Each model is written as soon as it finishes.
 

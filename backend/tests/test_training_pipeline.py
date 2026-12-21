@@ -114,7 +114,7 @@ def test_prepare_table_builds_loads_and_rebuilds_a_stale_cache(tmp_path):
         prepare_table()
 
 
-def test_cli_compare_builds_table_from_fasta_and_baseline_is_opt_in(tmp_path, capsys):
+def test_cli_compare_builds_table_from_fasta(tmp_path, capsys):
     (tmp_path / "coding.fa").write_bytes(synthetic_fasta(40, 0))
     (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
     out = tmp_path / "run"
@@ -124,10 +124,6 @@ def test_cli_compare_builds_table_from_fasta_and_baseline_is_opt_in(tmp_path, ca
     assert "table built" in capsys.readouterr().out
     results = pd.read_csv(out / "results.csv")
     assert list(results["model"]) == ["random_forest"]
-    assert main(args + ["--baseline"]) == 0
-    results = pd.read_csv(out / "results.csv")
-    assert list(results["model"]) == ["random_forest", "authors_baseline"]
-    assert results.loc[1, "threshold"] == pytest.approx(0.546569037437439)
     assert main(args + ["--no-stratify"]) == 0
     assert "table loaded" in capsys.readouterr().out
     assert json.loads((out / "run_config.json").read_text())["stratify"] is False

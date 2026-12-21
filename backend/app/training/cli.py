@@ -11,7 +11,6 @@ from app.training.models import MODEL_NAMES
 from app.training.estimate import count_fasta_records, estimate, measure_fit_times
 from app.training.pipeline import compare_models
 
-DEFAULT_BASELINE = Path(__file__).resolve().parents[1] / "models" / "Bacteria.pkl"
 
 
 def main(argv=None) -> int:
@@ -34,10 +33,6 @@ def main(argv=None) -> int:
                       help="keep class proportions in the split and the CV folds (default: on)")
     comp.add_argument("--min-species-n", type=int, default=10,
                       help="sequences of EACH class a species needs to get precision/F1 in the per-species table")
-    comp.add_argument("--baseline", nargs="?", const=str(DEFAULT_BASELINE), default=None,
-                      help="also score the authors' xgboost Booster on the same test set (bare flag uses "
-                           "app/models/Bacteria.pkl). Off by default: it was probably trained on these "
-                           "sequences, so its test scores are optimistic and not comparable with the tuned models")
     comp.add_argument("--class-balance", choices=("none", "auto", "tune"), default="none",
                       help="weight the minority class for an imbalanced run: auto fixes the weight at "
                            "n_negative/n_positive, tune lets the CV choose between that and 1 (doubles "
@@ -107,13 +102,9 @@ def main(argv=None) -> int:
     if summary["rows_with_group"] < summary["rows"]:
         print("WARNING: some rows have no group; the split will NOT be grouped by species")
     X, y, groups = split_xy(table)
-    baseline = args.baseline if args.baseline and Path(args.baseline).exists() else None
-    if args.baseline and baseline is None:
-        print(f"WARNING: baseline {args.baseline} not found; continuing without it")
     result = compare_models(
         X, y, groups, args.models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
-        stratify=args.stratify, min_species_n=args.min_species_n, baseline_model=baseline,
-        class_balance=args.class_balance,
+        stratify=args.stratify, min_species_n=args.min_species_n, class_balance=args.class_balance,
         seed=args.seed, n_jobs=args.n_jobs, output_dir=args.out,
     )
     sp = result.config["species_summary"]

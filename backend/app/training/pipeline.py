@@ -13,14 +13,13 @@ import xgboost
 
 from app.training.dataset import fold_class_counts, species_report, train_test_indices
 from app.training.evaluation import (
-    BoosterBaseline, decision_scores, default_threshold, evaluate, per_species_metrics,
+    decision_scores, default_threshold, evaluate, per_species_metrics,
 )
 from app.training.models import get_model_specs
 from app.training.tuning import TuningResult, default_n_jobs, fit_best, oof_thresholds, tune
 
 
 # Cutoff of the authors' model, same value as main.NCRNA_THRESHOLD (not imported: main builds the API app).
-AUTHORS_THRESHOLD = 0.546569037437439
 
 
 @dataclass
@@ -47,15 +46,12 @@ def compare_models(
     min_f1: float = 0.95,
     stratify: bool = True,
     min_species_n: int = 10,
-    baseline_model: Optional[str | Path] = None,
     class_balance: str = "none",
     output_dir: Optional[str | Path] = None,
 ) -> ComparisonResult:
     """All models see the same split. The test set is never used for tuning.
 
-    ``n_jobs=None`` uses every logical thread but 2. ``baseline_model`` is a pickled
-    xgboost Booster (the authors' ``Bacteria.pkl``) scored on the same test set at
-    their own cutoff; it was probably trained on these data, so read it as a reference.
+    ``n_jobs=None`` uses every logical thread but 2.
     """
     n_jobs = default_n_jobs() if n_jobs is None else n_jobs
     train_idx, test_idx = train_test_indices(y, groups, test_size, seed, stratify)
@@ -97,18 +93,8 @@ def compare_models(
             _save_model(output_dir, name, model, result)
             _save_partial(output_dir, rows, per_species)
 
-    if baseline_model is not None:
-        baseline = BoosterBaseline(joblib.load(baseline_model))
-        at_default = evaluate(baseline, X_test, y_test)
-        rows.append({
-            "model": "authors_baseline", "threshold": AUTHORS_THRESHOLD, "default_threshold": 0.5,
-            **evaluate(baseline, X_test, y_test, AUTHORS_THRESHOLD),
-            **{f"{k}_default": at_default[k] for k in ("precision", "recall", "f1")},
-        })
-        add_per_species("authors_baseline", baseline, AUTHORS_THRESHOLD)
-
     config = {
-        "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "min_species_n": min_species_n, "species_summary": species_summary, "cv_fold_class_counts": fold_counts, "stratify": stratify, "baseline_model": str(baseline_model) if baseline_model else None,
+        "seed": seed, "n_jobs": n_jobs, "test_size": test_size, "cv": cv, "scoring": scoring, "n_iter": n_iter, "min_f1": min_f1, "min_species_n": min_species_n, "species_summary": species_summary, "cv_fold_class_counts": fold_counts, "stratify": stratify,
         "class_balance": class_balance, "pos_weight": round(pos_weight, 4) if pos_weight else None,
         "grouped_split": groups is not None,
         "n_train": int(len(train_idx)), "n_test": int(len(test_idx)),

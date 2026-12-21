@@ -57,7 +57,6 @@ ask "min-f1 (widen a grid edge only if CV F1 is below this)" "0.95"; MIN_F1="$RE
 ask_choice "Stratify by class?" "yes" "yes no"; STRAT="$REPLY"
 ask "Min sequences of EACH class for per-species precision/F1" "10"; MIN_SP="$REPLY"
 ask "Seed" "42"; SEED="$REPLY"
-ask_choice "Score the authors' Bacteria.pkl as baseline? (optimistic: likely trained on these data)" "no" "yes no"; BASE="$REPLY"
 DEFAULT_JOBS=$(( $(nproc 2>/dev/null || echo 4) - 2 )); [ "$DEFAULT_JOBS" -lt 1 ] && DEFAULT_JOBS=1
 ask "Threads (n-jobs)" "$DEFAULT_JOBS"; JOBS="$REPLY"
 ask "tmux session name" "crab_train"; SESSION="$REPLY"
@@ -66,7 +65,6 @@ STAMP="$(date +%Y%m%d_%H%M)"
 common=(--test-size "$TEST_SIZE" --cv "$CV" --min-f1 "$MIN_F1" --min-species-n "$MIN_SP" --seed "$SEED" --n-jobs "$JOBS")
 [ "$N_ITER" != "all" ] && common+=(--n-iter "$N_ITER")
 [ "$STRAT" = "no" ] && common+=(--no-stratify)
-[ "$BASE" = "yes" ] && common+=(--baseline)
 
 need() {
   [ -f "$1" ] || { echo "Missing file: $1" >&2; exit 1; }

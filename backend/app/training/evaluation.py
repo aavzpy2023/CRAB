@@ -38,22 +38,6 @@ def evaluate(
     }
 
 
-class BoosterBaseline:
-    """Adapts a serialized ``xgboost.Booster`` (e.g. ``Bacteria.pkl``) to ``predict_proba``.
-
-    The booster outputs P(ncRNA), the same convention as the API.
-    """
-
-    def __init__(self, booster):
-        self.booster = booster
-
-    def predict_proba(self, X) -> np.ndarray:
-        import xgboost as xgb
-
-        p = self.booster.predict(xgb.DMatrix(X))
-        return np.column_stack([1 - p, p])
-
-
 def per_species_metrics(y: np.ndarray, pred: np.ndarray, groups: np.ndarray, min_n: int = 10) -> pd.DataFrame:
     """Per-group metrics on the test set. Positive class = ncRNA.
 
