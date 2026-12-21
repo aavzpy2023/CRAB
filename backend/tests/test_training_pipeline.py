@@ -1,0 +1,148 @@
+import json
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+import xgboost as xgb
+
+import app.training.pipeline as pipeline
+from app.training.cli import main
+from app.training.dataset import FEATURE_COLUMNS, GROUP_COLUMN, split_xy
+from tests.training_helpers import light_specs, synthetic_fasta, synthetic_table
+
+
+@pytest.fixture(autouse=True)
+def fast_specs(monkeypatch):
+    monkeypatch.setattr(pipeline, "get_model_specs", light_specs)
+
+
+@pytest.fixture(scope="module")
+def data():
+    return split_xy(synthetic_table(n_per_class=80, seed=1))
+
+
+def test_compare_models_reports_the_three_models(data):
+    X, y, groups = data
+    result = pipeline.compare_models(X, y, groups, cv=3, seed=0)
+    assert set(result.results["model"]) == {"xgboost", "random_forest", "svm"}
+    assert (result.results["roc_auc"] > 0.9).all()
+    assert result.config["grouped_split"] is True
+    assert result.config["n_train"] + result.config["n_test"] == len(y)
+
+
+def test_tuning_never_sees_the_test_split(data, monkeypatch):
+    X, y, groups = data
+    seen = []
+    real_tune = pipeline.tune
+
+    def spy(spec, X_train, y_train, *args, **kwargs):
+        seen.append(X_train.index)
+        return real_tune(spec, X_train, y_train, *args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "tune", spy)
+    result = pipeline.compare_models(X, y, groups, model_names=["xgboost"], cv=3, seed=0)
+    train_idx, test_idx = pipeline.train_test_indices(y, groups, 0.2, 0)
+    assert set(seen[0]) == set(train_idx)
+    assert set(seen[0]).isdisjoint(test_idx)
+    assert result.config["n_test"] == len(test_idx)
+
+
+def test_same_seed_gives_identical_results(data):
+    X, y, groups = data
+    a = pipeline.compare_models(X, y, groups, model_names=["random_forest", "xgboost"], cv=3, seed=9)
+    b = pipeline.compare_models(X, y, groups, model_names=["random_forest", "xgboost"], cv=3, seed=9)
+    pd.testing.assert_frame_equal(a.results, b.results)
+
+
+def test_saved_outputs_and_booster_are_compatible_with_the_api(data, tmp_path):
+    X, y, groups = data
+    result = pipeline.compare_models(X, y, groups, cv=3, seed=0, output_dir=tmp_path)
+    for name in ("results.csv", "best_params.json", "run_config.json", "cv_results_svm.csv"):
+        assert (tmp_path / name).is_file()
+    assert json.loads((tmp_path / "run_config.json").read_text())["seed"] == 0
+    for name in ("xgboost", "random_forest", "svm"):
+        assert (tmp_path / "models" / f"{name}.joblib").is_file()
+
+    booster = joblib.load(tmp_path / "models" / "xgboost_booster.pkl")
+    assert booster.feature_names == FEATURE_COLUMNS
+    # The API runs model.predict(DMatrix) and reads P(ncRNA) from the output.
+    api_probs = booster.predict(xgb.DMatrix(X))
+    np.testing.assert_allclose(api_probs, result.models["xgboost"].predict_proba(X)[:, 1], rtol=1e-5)
+
+
+def test_cli_end_to_end_from_fasta(tmp_path, capsys):
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(40, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    table_path = tmp_path / "table.csv"
+    assert main(["build-table", "--coding_protein", str(tmp_path / "coding.fa"),
+                 "--ncRNA", str(tmp_path / "ncrna.fa"), "--out", str(table_path)]) == 0
+    table = pd.read_csv(table_path)
+    assert len(table) == 80 and GROUP_COLUMN in table.columns
+
+    out = tmp_path / "run"
+    assert main(["compare", "--table", str(table_path), "--out", str(out), "--cv", "3", "--no-baseline"]) == 0
+    results = pd.read_csv(out / "results.csv")
+    assert len(results) == 3
+    assert "roc_auc" in capsys.readouterr().out
+
+
+def _fasta_payload():
+    return {"coding_protein": synthetic_fasta(40, 0), "ncRNA": synthetic_fasta(40, 1)}
+
+
+def test_prepare_table_builds_loads_and_rebuilds_a_stale_cache(tmp_path):
+    from app.training.dataset import group_summary, prepare_table
+
+    fasta = _fasta_payload()
+    path = tmp_path / "t.csv"
+    table, status = prepare_table(fasta_by_class=fasta)
+    assert status == "built" and len(table) == 80
+    assert group_summary(table)["rows_with_group"] == 80
+
+    _, status = prepare_table(path, fasta)
+    assert status == "built" and path.is_file()
+    _, status = prepare_table(path, fasta)
+    assert status == "loaded"
+    _, status = prepare_table(path)  # table only: trusted as is
+    assert status == "loaded"
+
+    changed = {**fasta, "ncRNA": synthetic_fasta(40, 1, seed=5)}
+    _, status = prepare_table(path, changed)
+    assert status == "rebuilt"
+    with pytest.raises(ValueError):
+        prepare_table()
+
+
+def test_cli_compare_builds_table_from_fasta_and_includes_baseline(tmp_path, capsys):
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(40, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    out = tmp_path / "run"
+    args = ["compare", "--coding_protein", str(tmp_path / "coding.fa"), "--ncRNA", str(tmp_path / "ncrna.fa"),
+            "--table", str(tmp_path / "t.csv"), "--out", str(out), "--cv", "3", "--models", "random_forest"]
+    assert main(args) == 0
+    assert "table built" in capsys.readouterr().out
+    results = pd.read_csv(out / "results.csv")
+    assert list(results["model"]) == ["random_forest", "authors_baseline"]
+    assert results.loc[1, "threshold"] == pytest.approx(0.546569037437439)
+    assert main(args + ["--no-stratify"]) == 0
+    assert "table loaded" in capsys.readouterr().out
+    assert json.loads((out / "run_config.json").read_text())["stratify"] is False
+
+
+def test_cli_requires_table_or_both_fasta(tmp_path):
+    with pytest.raises(SystemExit):
+        main(["compare", "--out", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        main(["compare", "--ncRNA", "x.fa", "--out", str(tmp_path)])
+
+
+def test_stratify_keeps_class_ratio_and_unstratified_split_is_grouped():
+    from app.training.dataset import train_test_indices
+
+    y = (np.arange(100) % 10 == 0).astype(int)
+    groups = np.array([f"g{i // 5}" for i in range(100)])
+    _, test = train_test_indices(y, groups, 0.2, seed=1, stratify=True)
+    assert 0.05 <= y[test].mean() <= 0.2
+    train, test = train_test_indices(y, groups, 0.2, seed=1, stratify=False)
+    assert not set(groups[train]) & set(groups[test])

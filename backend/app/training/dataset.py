@@ -1,0 +1,185 @@
+"""Canonical training table and FASTA -> table conversion.
+
+Table contract (CSV or DataFrame): ``seq_id``, the 64 codon-frequency columns
+``AAA..TTT`` (order of ``KMER_KEYS``), ``label`` (0 = coding_protein, 1 = ncRNA)
+and an optional ``group`` (e.g. species) used to avoid leakage between splits.
+Features are computed by the same ``extract_3mers`` the inference API uses.
+"""
+import hashlib
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Callable, Dict, Mapping, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import (
+    GroupShuffleSplit, ShuffleSplit, StratifiedGroupKFold, StratifiedKFold,
+)
+
+from app.utils.fasta_parser import parse_fasta_bytes
+from app.utils.feature_extraction import KMER_KEYS, extract_3mers
+
+FEATURE_COLUMNS = list(KMER_KEYS)
+ID_COLUMN = "seq_id"
+LABEL_COLUMN = "label"
+GROUP_COLUMN = "group"
+CLASS_TO_LABEL = {"coding_protein": 0, "ncRNA": 1}
+MIN_SEQUENCE_LENGTH = 3
+
+logger = logging.getLogger(__name__)
+
+_ENSEMBL_SPECIES = re.compile(r"\|(.+?)_gca")
+
+
+def species_from_header(header: str) -> Optional[str]:
+    """Species of an Ensembl Bacteria header (``ENSB:id|Species_gca_...``), or None."""
+    match = _ENSEMBL_SPECIES.search(header)
+    return match.group(1) if match else None
+
+
+def build_table(
+    fasta_by_class: Mapping[str, bytes],
+    group_fn: Optional[Callable[[str], Optional[str]]] = species_from_header,
+) -> pd.DataFrame:
+    """Builds the training table from one FASTA payload per class name.
+
+    Sequences shorter than 3 nt are dropped (they would be an all-zero vector).
+    """
+    unknown = set(fasta_by_class) - set(CLASS_TO_LABEL)
+    if unknown:
+        raise ValueError(f"Unknown classes {sorted(unknown)}; expected {sorted(CLASS_TO_LABEL)}")
+    rows = []
+    for class_name, content in fasta_by_class.items():
+        for record in parse_fasta_bytes(content):
+            if len(record.sequence) < MIN_SEQUENCE_LENGTH:
+                continue
+            row = {ID_COLUMN: record.header}
+            row.update(zip(FEATURE_COLUMNS, extract_3mers(record.sequence, FEATURE_COLUMNS)))
+            row[LABEL_COLUMN] = CLASS_TO_LABEL[class_name]
+            if group_fn is not None:
+                row[GROUP_COLUMN] = group_fn(record.header)
+            rows.append(row)
+    table = pd.DataFrame(rows)
+    validate_table(table)
+    return table
+
+
+def validate_table(table: pd.DataFrame, min_per_class: int = 10) -> None:
+    """Raises ValueError if the table does not satisfy the contract."""
+    missing = [c for c in FEATURE_COLUMNS + [LABEL_COLUMN] if c not in table.columns]
+    if missing:
+        raise ValueError(f"Missing columns: {missing[:5]}{'...' if len(missing) > 5 else ''}")
+    features = table[FEATURE_COLUMNS]
+    if features.isna().any().any() or table[LABEL_COLUMN].isna().any():
+        raise ValueError("Table contains missing values")
+    if (features.values < 0).any() or (features.values > 1).any():
+        raise ValueError("Frequencies must lie in [0, 1]")
+    if (features.sum(axis=1) > 1 + 1e-6).any():
+        raise ValueError("Codon frequencies of a row sum to more than 1")
+    if not set(table[LABEL_COLUMN].unique()) <= {0, 1}:
+        raise ValueError("Labels must be 0 (coding_protein) or 1 (ncRNA)")
+    counts = table[LABEL_COLUMN].value_counts()
+    for label in (0, 1):
+        if counts.get(label, 0) < min_per_class:
+            raise ValueError(f"Class {label} has fewer than {min_per_class} samples")
+
+
+def save_table(table: pd.DataFrame, path: str | Path) -> None:
+    table.to_csv(path, index=False)
+
+
+def load_table(path: str | Path) -> Tuple[pd.DataFrame, np.ndarray, Optional[np.ndarray]]:
+    """Reads and validates a table; returns (X, y, groups or None)."""
+    return split_xy(pd.read_csv(path))
+
+
+def split_xy(table: pd.DataFrame) -> Tuple[pd.DataFrame, np.ndarray, Optional[np.ndarray]]:
+    validate_table(table)
+    X = table[FEATURE_COLUMNS].reset_index(drop=True)
+    y = table[LABEL_COLUMN].to_numpy(dtype=int)
+    groups = None
+    if GROUP_COLUMN in table.columns and table[GROUP_COLUMN].notna().all():
+        groups = table[GROUP_COLUMN].to_numpy()
+    return X, y, groups
+
+
+def train_test_indices(
+    y: np.ndarray,
+    groups: Optional[np.ndarray] = None,
+    test_size: float = 0.2,
+    seed: int = 42,
+    stratify: bool = True,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Hold-out split; with ``groups`` no group appears on both sides.
+
+    ``stratify`` keeps the class proportions equal in both parts (matters when the
+    classes are imbalanced; harmless when they are balanced).
+    """
+    placeholder = np.zeros(len(y))
+    if stratify:
+        n_splits = max(2, round(1 / test_size))
+        cls = StratifiedGroupKFold if groups is not None else StratifiedKFold
+        splitter = cls(n_splits=n_splits, shuffle=True, random_state=seed)
+        train_idx, test_idx = next(splitter.split(placeholder, y, groups))
+    else:
+        cls = GroupShuffleSplit if groups is not None else ShuffleSplit
+        splitter = cls(n_splits=1, test_size=test_size, random_state=seed)
+        train_idx, test_idx = next(splitter.split(placeholder, y, groups))
+    for part, name in ((train_idx, "train"), (test_idx, "test")):
+        if len(np.unique(y[part])) < 2:
+            raise ValueError(f"The {name} split has a single class; use stratify=True or more data")
+    return train_idx, test_idx
+
+
+def group_summary(table: pd.DataFrame) -> Dict[str, int]:
+    """Rows with a group, distinct groups and groups present in both classes."""
+    if GROUP_COLUMN not in table.columns:
+        return {"rows": len(table), "rows_with_group": 0, "groups": 0, "groups_in_both_classes": 0}
+    known = table.dropna(subset=[GROUP_COLUMN])
+    per_class = known.groupby(GROUP_COLUMN)[LABEL_COLUMN].nunique()
+    return {
+        "rows": len(table), "rows_with_group": len(known),
+        "groups": int(known[GROUP_COLUMN].nunique()), "groups_in_both_classes": int((per_class == 2).sum()),
+    }
+
+
+def _fingerprint(fasta_by_class: Mapping[str, bytes]) -> Dict[str, str]:
+    return {name: hashlib.sha256(content).hexdigest() for name, content in sorted(fasta_by_class.items())}
+
+
+def prepare_table(
+    table_path: Optional[str | Path] = None,
+    fasta_by_class: Optional[Mapping[str, bytes]] = None,
+) -> Tuple[pd.DataFrame, str]:
+    """Returns ``(table, status)``; status is ``loaded``, ``built`` or ``rebuilt``.
+
+    - only ``table_path``: the table is loaded as is.
+    - only ``fasta_by_class``: the table is built in memory (the web upload case).
+    - both: a cached table is reused when the FASTA hashes stored next to it match;
+      otherwise it is rebuilt from the FASTA and saved at ``table_path``.
+    """
+    if table_path is None and fasta_by_class is None:
+        raise ValueError("Provide a table or the FASTA files (one per class)")
+    if fasta_by_class is None:
+        return pd.read_csv(table_path), "loaded"
+    if fasta_by_class.keys() != CLASS_TO_LABEL.keys():
+        raise ValueError(f"Both classes are required: {sorted(CLASS_TO_LABEL)}")
+    if table_path is None:
+        return build_table(fasta_by_class), "built"
+    path = Path(table_path)
+    meta_path = path.with_name(path.name + ".meta.json")
+    fingerprint = _fingerprint(fasta_by_class)
+    status = "built"
+    if path.exists():
+        cached = json.loads(meta_path.read_text()) if meta_path.exists() else None
+        if cached == fingerprint:
+            return pd.read_csv(path), "loaded"
+        status = "rebuilt"
+        logger.warning("%s does not match the given FASTA files; rebuilding it", path)
+    table = build_table(fasta_by_class)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    save_table(table, path)
+    meta_path.write_text(json.dumps(fingerprint, indent=2))
+    return table, status

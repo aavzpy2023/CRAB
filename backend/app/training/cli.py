@@ -1,0 +1,71 @@
+"""Command line: ``python -m app.training.cli build-table|compare ...`` (run from backend/)."""
+import argparse
+from pathlib import Path
+
+from app.training.dataset import (
+    CLASS_TO_LABEL, build_table, group_summary, prepare_table, save_table, split_xy,
+)
+from app.training.models import MODEL_NAMES
+from app.training.pipeline import compare_models
+
+DEFAULT_BASELINE = Path(__file__).resolve().parents[1] / "models" / "Bacteria.pkl"
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="CRAB model training")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    build = sub.add_parser("build-table", help="FASTA files -> features table (CSV)")
+    for cls in CLASS_TO_LABEL:
+        build.add_argument(f"--{cls}", required=True, help=f"FASTA of class {cls}")
+    build.add_argument("--out", required=True)
+
+    comp = sub.add_parser("compare", help="Tune, refit and compare the models")
+    comp.add_argument("--table", help="table CSV: loaded if it exists (and matches the FASTA, if given), else built and saved here")
+    for cls in CLASS_TO_LABEL:
+        comp.add_argument(f"--{cls}", help=f"FASTA of class {cls} (builds the table when needed)")
+    comp.add_argument("--stratify", action=argparse.BooleanOptionalAction, default=True,
+                      help="keep class proportions in the split and the CV folds (default: on)")
+    comp.add_argument("--baseline", default=str(DEFAULT_BASELINE),
+                      help="authors' xgboost Booster scored on the same test (default: app/models/Bacteria.pkl)")
+    comp.add_argument("--no-baseline", action="store_true")
+    comp.add_argument("--out", required=True)
+    comp.add_argument("--models", nargs="+", default=list(MODEL_NAMES), choices=MODEL_NAMES)
+    comp.add_argument("--cv", type=int, default=5)
+    comp.add_argument("--scoring", default="f1", help="CV metric used to pick hyper-parameters")
+    comp.add_argument("--min-f1", type=float, default=0.95,
+                      help="if the best value is on a grid edge and CV score is below this, widen the grid once")
+    comp.add_argument("--n-iter", type=int, default=None, help="random search size (default: full grid)")
+    comp.add_argument("--test-size", type=float, default=0.2)
+    comp.add_argument("--seed", type=int, default=42)
+    comp.add_argument("--n-jobs", type=int, default=None, help="threads (default: all but 2)")
+    args = parser.parse_args(argv)
+
+    if args.command == "build-table":
+        fasta = {cls: Path(getattr(args, cls)).read_bytes() for cls in CLASS_TO_LABEL}
+        save_table(build_table(fasta), args.out)
+        return 0
+    fasta_args = {cls: getattr(args, cls) for cls in CLASS_TO_LABEL}
+    if any(fasta_args.values()) and not all(fasta_args.values()):
+        parser.error("give both --coding_protein and --ncRNA, or neither")
+    if not args.table and not all(fasta_args.values()):
+        parser.error("give --table, or both FASTA files")
+    fasta = {cls: Path(p).read_bytes() for cls, p in fasta_args.items()} if all(fasta_args.values()) else None
+    table, status = prepare_table(args.table, fasta)
+    summary = group_summary(table)
+    print(f"table {status}: {summary}")
+    if summary["rows_with_group"] < summary["rows"]:
+        print("WARNING: some rows have no group; the split will NOT be grouped by species")
+    X, y, groups = split_xy(table)
+    baseline = None if args.no_baseline or not Path(args.baseline).exists() else args.baseline
+    result = compare_models(
+        X, y, groups, args.models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
+        stratify=args.stratify, baseline_model=baseline,
+        seed=args.seed, n_jobs=args.n_jobs, output_dir=args.out,
+    )
+    print(result.results.drop(columns=["best_params", "grid_edges"]).round(4).to_string(index=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
