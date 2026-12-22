@@ -11,6 +11,9 @@ so the file you are reading cannot drift from the experiment that justified it.
 
 This is the long step. On a laptop expect hours, and the table alone needs several GB of RAM.
 
+The coding FASTA is a path you give with ``--coding``, never a download: it is published on Zenodo,
+and a reader fetches it once and points this step at wherever they put it.
+
 Run it from ``backend/``::
 
     python -m app.training.s06_train_full                  # winner of the newest phase 1 run
@@ -54,6 +57,9 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--cv", type=int, default=5)
     parser.add_argument("--n-jobs", type=int, default=None)
+    parser.add_argument("--coding", type=Path, default=DATA / "cRNA_full.fasta",
+                        help="path to the complete coding FASTA, wherever you downloaded it")
+    parser.add_argument("--ncRNA", dest="ncrna", type=Path, default=DATA / "ncRNA.fasta")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -62,8 +68,8 @@ def main(argv=None) -> int:
     banner(STEP, "train the winner on the whole dataset")
 
     model, origin = resolve_model(args.model, args.source)
-    coding = need_file(DATA / "cRNA_full.fasta", "phase 2 needs the complete coding FASTA")
-    ncrna = need_file(DATA / "ncRNA.fasta")
+    coding = need_file(args.coding, "phase 2 needs the complete coding FASTA")
+    ncrna = need_file(args.ncrna)
     warn_if_huge(coding)
     out = args.out or RUNS / f"full_{stamp()}"
     jobs = args.n_jobs or default_jobs()

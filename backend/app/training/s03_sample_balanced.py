@@ -60,7 +60,8 @@ def draw(coding: Path, ncrna: Path, seed: int, neg_ratio: float, out: Path) -> d
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--coding", type=Path, default=DATA / "cRNA_full.fasta",
-                        help="the complete coding FASTA the sample is drawn from")
+                        help="path to the complete coding FASTA the sample is drawn from, "
+                             "wherever you downloaded it")
     parser.add_argument("--ncRNA", dest="ncrna", type=Path, default=DATA / "ncRNA.fasta")
     parser.add_argument("--neg-ratio", type=float, default=1.0, help="coding sequences per ncRNA")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)

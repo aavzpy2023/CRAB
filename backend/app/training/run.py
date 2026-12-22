@@ -9,7 +9,7 @@ on Windows, macOS and Linux.
 Everything it offers is also a step you can run on its own, and the menu prints the exact command
 each time, so after one pass through the menu you know how to run any piece of it directly:
 
-    s01  audit the external validation set against the training data
+    s01  audit the external validation set against the training data (s01_1 for a remote FASTA)
     s02  declare what is excluded from training (and check what that removes)
     s03  draw the balanced coding sample        (s03_1 estimates the run time)
     s04  search the hyper-parameters
@@ -30,6 +30,7 @@ from app.training.modules.steps import ask, ask_choice, check_packages, confirm,
 #: (key shown in the menu, what it does, module to import)
 MENU: List[Tuple[str, str, str]] = [
     ("1", "audit the external validation set against the training data", "s01_audit_external_set"),
+    ("1.1", "the same audit when the big coding FASTA is on another machine", "s01_1_scan_full_cds"),
     ("2", "declare what is excluded from training", "s02_exclude_overlap"),
     ("3", "draw the balanced coding sample", "s03_sample_balanced"),
     ("3.1", "estimate how long training will take", "s03_1_estimate_runtime"),
@@ -59,6 +60,10 @@ def ask_arguments(module: str) -> List[str]:
         argv += ["--check"]
     if module == "s00_run_all":
         argv += ["--until", ask_choice("Last step to run", "6", ("2", "3", "4", "5", "6"))]
+    if module == "s01_1_scan_full_cds":
+        argv += ["--external-dir", ask("Folder of the external set", "app/training/datasets/ncRNA_top1"),
+                 "--coding", ask("Path to the COMPLETE coding FASTA", "app/training/datasets/cRNA_full.fasta"),
+                 "--report", ask("Write the report to", "app/training/runs/external_audit.txt")]
     if module == "s07_validate_external":
         argv += ["--run", ask("Run folder of the trained model", "")]
     return argv

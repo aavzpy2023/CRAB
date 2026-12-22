@@ -1,0 +1,217 @@
+External validation set vs the FULL training coding FASTA (cRNA_full.fasta, 4.38 GB)
+
+Produced on 2026-12-22 by app/training/s01_1_scan_full_cds.py, run on the training machine because
+the FASTA is too large to move. Sequences are matched on content (upper case, U folded to T), never
+on identifiers.
+
+How to read it: a line is `external species <- training assembly  x matches`. A match against the
+SAME species is expected only for the 13 species the paper keeps in training on purpose, as its
+"seen during training" contrast. A match against ANOTHER species is normally a conserved sequence
+such as a tRNA, and those counts are in the tens.
+
+The one finding: 2,449 of the 3,564 external Synechocystis sp. coding sequences are in the training
+data under `Bacillus_subtilis_best7613`, the engineered strain that carries the Synechocystis sp.
+PCC 6803 genome. Every one of them comes from that single assembly, which is why excluding it
+(app/training/datasets/excluded_assemblies.txt, written by s02_exclude_overlap) removes all of it.
+The balanced 30,196-CDS subsample showed this same overlap as only 21 sequences: a subsample divides
+such contamination by the sampling fraction, so this check must always use the complete file.
+
+----------------------------------------------------------------------
+external coding sequences: 137804 in 135288 distinct hashes
+training coding sequences read: 4254378
+matches: 24824
+  Mycobacterium_tuberculosis         <- Mycobacterium_tuberculosis_gca_900121015  x4217
+  Geobacter_sulfurreducens           <- Geobacter_sulfurreducens_pca_gca_000007985  x3387
+  Bacillus_subtilis                  <- Bacillus_subtilis_best7613_gca_000328745  x3311
+  Clostridium_botulinum              <- Clostridium_botulinum_c_d_str_dc5_gca_000768595  x2755
+  Synechocystis_sp                   <- Bacillus_subtilis_best7613_gca_000328745  x2449
+  Vibrio_cholerae                    <- Vibrio_cholerae_gca_005636115  x2332
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_002135965  x796
+  Pseudomonas_aeruginosa             <- Acinetobacter_baumannii_gca_900496235  x773
+  Xanthomonas_campestris             <- Xanthomonas_campestris_pv_campestris_gca_006088895  x698
+  Mycobacterium_tuberculosis         <- Klebsiella_pneumoniae_gca_900494235  x504
+  Yersinia_pestis                    <- Yersinia_intermedia_gca_001222425  x456
+  Bacillus_cereus                    <- Bacillus_cereus_gca_001901305  x386
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_002890075  x360
+  Listeria_monocytogenes             <- Listeria_monocytogenes_gca_003875875  x266
+  Streptococcus_pneumoniae           <- Mycobacteroides_abscessus_subsp_abscessus_gca_900134965  x237
+  Streptococcus_pneumoniae           <- Bacillus_bombysepticus_str_wang_gca_000831065  x171
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_001348095  x144
+  Yersinia_pestis                    <- Yersinia_pestis_gca_006376575  x132
+  Bacillus_subtilis                  <- Bacillus_subtilis_subsp_subtilis_ncib_3610_atcc_6051_dsm_10_gca_006088795  x128
+  Listeria_monocytogenes             <- Listeria_monocytogenes_gca_004771195  x96
+  Mycobacterium_tuberculosis         <- Morganella_morganii_gca_002588265  x91
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_900097995  x81
+  Yersinia_pestis                    <- Yersinia_pestis_gca_003797205  x47
+  Bacillus_subtilis                  <- Bacillus_sp_wr11_gca_004103875  x46
+  Escherichia_coli                   <- Escherichia_coli_gca_900450425  x45
+  Pseudomonas_aeruginosa             <- Aeromonas_sp_asnih5_gca_002902865  x40
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_900025875  x39
+  Escherichia_coli                   <- Escherichia_coli_gca_900449165  x34
+  Bacillus_cereus                    <- Bacillus_cereus_gca_001583805  x33
+  Haemophilus_influenzae             <- Streptococcus_pneumoniae_gca_900028255  x29
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005861105  x27
+  Bacillus_subtilis                  <- Bacillus_subtilis_subsp_subtilis_str_168_gca_000009045  x26
+  Pseudomonas_aeruginosa             <- Enterobacter_cloacae_gca_900077075  x25
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_005048505  x24
+  Bacillus_cereus                    <- Bacillus_albus_gca_004116035  x21
+  Bacillus_cereus                    <- Bacillus_cereus_gca_001541995  x21
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_004795655  x21
+  Pseudomonas_aeruginosa             <- Acinetobacter_baumannii_gca_900495935  x19
+  Streptococcus_pneumoniae           <- Bacillus_albus_gca_004116035  x19
+  Yersinia_pestis                    <- Yersinia_pestis_gca_006376545  x18
+  Staphylococcus_aureus              <- Clostridioides_difficile_y384_gca_000451045  x17
+  Pseudomonas_aeruginosa             <- Citrobacter_freundii_gca_004145665  x16
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_005048525  x15
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_mh27_gca_000513235  x15
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_003425835  x15
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_005863725  x14
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_006364795  x14
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005771415  x14
+  Escherichia_coli                   <- Escherichia_coli_gca_900449405  x12
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005048335  x12
+  Streptococcus_pneumoniae           <- Bacillus_cereus_hub13_1_gca_000399365  x11
+  Bacteroides_thetaiotaomicron       <- Phocaeicola_coprocola_dsm_17136_gca_000154845  x11
+  Xanthomonas_campestris             <- Xanthomonas_campestris_gca_003602375  x10
+  Bacillus_cereus                    <- Bacillus_cereus_gca_900176875  x9
+  Bacteroides_thetaiotaomicron       <- Bacteroides_fragilis_str_3725_d9_ii_gca_000699685  x9
+  Streptococcus_pneumoniae           <- Clostridiaceae_bacterium_14s0207_gca_003288255  x9
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_ga47502_gca_000231965  x9
+  Xanthomonas_campestris             <- Xanthomonas_campestris_pv_campestris_gca_006088915  x9
+  Pseudomonas_aeruginosa             <- Citrobacter_freundii_complex_sp_cfnih9_gca_002903305  x8
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_001541995  x7
+  Bacteroides_thetaiotaomicron       <- Citrobacter_amalonaticus_gca_004167485  x7
+  Escherichia_coli                   <- Enterobacter_sp_ec_nt1_gca_003382475  x7
+  Escherichia_coli                   <- Escherichia_coli_kte193_gca_000351025  x7
+  Listeria_monocytogenes             <- Listeria_innocua_clip11262_gca_000195795  x7
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_004053845  x7
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_bl04_gca_000481065  x7
+  Pseudomonas_aeruginosa             <- Aeromonas_sp_asnih1_gca_002934285  x6
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_900176875  x6
+  Pseudomonas_aeruginosa             <- Burkholderia_cenocepacia_gca_001994085  x6
+  Escherichia_coli                   <- Escherichia_coli_gca_005042755  x6
+  Escherichia_coli                   <- Escherichia_coli_gca_003470505  x6
+  Escherichia_coli                   <- Escherichia_coli_gca_005046425  x6
+  Yersinia_pestis                    <- Yersinia_pestis_gca_900460545  x6
+  Escherichia_coli                   <- Escherichia_coli_ta447_gca_002110175  x5
+  Vibrio_cholerae                    <- Vibrio_cholerae_gca_005636125  x5
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_001619355  x4
+  Mycobacterium_tuberculosis         <- Citrobacter_farmeri_gca_002249995  x4
+  Pseudomonas_aeruginosa             <- Klebsiella_pneumoniae_gca_900516935  x4
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_001051345  x4
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_900243355  x4
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005861115  x4
+  Mycobacterium_tuberculosis         <- Acinetobacter_baumannii_gca_900495955  x3
+  Pseudomonas_aeruginosa             <- Acinetobacter_baumannii_gca_900495945  x3
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_002563225  x3
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_006349585  x3
+  Streptococcus_pneumoniae           <- Bacillus_cereus_ah1271_gca_000161375  x3
+  Bacillus_subtilis                  <- Bacillus_cereus_gca_001286905  x3
+  Bacteroides_thetaiotaomicron       <- Bacteroides_sp_d2_gca_000159075  x3
+  Clostridium_botulinum              <- Clostridium_botulinum_c_str_eklund_gca_000171095  x3
+  Escherichia_coli                   <- Escherichia_coli_gca_005039205  x3
+  Escherichia_coli                   <- Escherichia_coli_gca_005046445  x3
+  Escherichia_coli                   <- Escherichia_coli_2_005_03_s4_c2_gca_000627195  x3
+  Mycobacterium_tuberculosis         <- Klebsiella_pneumoniae_gca_900515855  x3
+  Listeria_monocytogenes             <- Listeria_monocytogenes_gca_003588265  x3
+  Staphylococcus_aureus              <- Staphylococcus_argenteus_gca_003967115  x3
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005048435  x3
+  Staphylococcus_aureus              <- Staphylococcus_aureus_subsp_aureus_cn1_gca_000463055  x3
+  Mycobacterium_tuberculosis         <- Aeromonas_sp_asnih5_gca_002902865  x2
+  Bacillus_cereus                    <- Bacillus_anthracis_gca_002570575  x2
+  Bacillus_cereus                    <- Bacillus_anthracis_gca_001029875  x2
+  Bacillus_cereus                    <- Bacillus_cereus_95_8201_gca_000161135  x2
+  Streptococcus_pneumoniae           <- Bacillus_cereus_bdrd_cer4_gca_000161115  x2
+  Streptococcus_pneumoniae           <- Bacillus_cereus_vd200_gca_000290715  x2
+  Pseudomonas_aeruginosa             <- Citrobacter_freundii_gca_003937345  x2
+  Escherichia_coli                   <- Escherichia_coli_gca_900448165  x2
+  Escherichia_coli                   <- Escherichia_coli_gca_005574095  x2
+  Shewanella_algae                   <- Escherichia_coli_gca_003991155  x2
+  Staphylococcus_aureus              <- Klebsiella_pneumoniae_gca_900505605  x2
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_003837665  x2
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_vrfpa03_gca_000467675  x2
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005861685  x2
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_000878105  x2
+  Streptococcus_pneumoniae           <- Staphylococcus_aureus_gca_900128675  x2
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_001171305  x2
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_001086305  x2
+  Vibrio_cholerae                    <- Vibrio_cholerae_gca_005636165  x2
+  Yersinia_pestis                    <- Yersinia_enterocolitica_subsp_enterocolitica_8081_gca_000009345  x2
+  Shewanella_algae                   <- Aeromonas_sp_asnih5_gca_002902865  x1
+  Bacillus_cereus                    <- Alkalihalobacillus_krulwichiae_gca_002109385  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_vd154_gca_000290795  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_ah1134_gca_000181615  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_b4264_gca_000021205  x1
+  Bacillus_cereus                    <- Bacillus_cereus_gca_001619355  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_vd133_gca_000399025  x1
+  Bacillus_subtilis                  <- Bacillus_cereus_rock1_15_gca_000161175  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_002560415  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_f65185_gca_000161315  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_q1_gca_000013065  x1
+  Streptococcus_pneumoniae           <- Bacillus_cereus_gca_002976395  x1
+  Bacillus_cereus                    <- Bacillus_pacificus_gca_003858675  x1
+  Bacillus_subtilis                  <- Bacillus_subtilis_gca_004119775  x1
+  Bacillus_subtilis                  <- Bacillus_subtilis_gca_001619555  x1
+  Bacillus_subtilis                  <- Bacillus_subtilis_gca_000878265  x1
+  Streptococcus_pneumoniae           <- Bacillus_thermotolerans_gca_000818695  x1
+  Streptococcus_pneumoniae           <- Bacillus_thuringiensis_db27_gca_000530375  x1
+  Streptococcus_pneumoniae           <- Bacillus_wiedmannii_gca_000160955  x1
+  Shewanella_algae                   <- Citrobacter_amalonaticus_gca_900460855  x1
+  Escherichia_coli                   <- Citrobacter_braakii_gca_004331535  x1
+  Pseudomonas_aeruginosa             <- Citrobacter_braakii_gca_004331535  x1
+  Mycobacterium_tuberculosis         <- Citrobacter_braakii_gca_001952715  x1
+  Shewanella_algae                   <- Citrobacter_braakii_gca_001952715  x1
+  Escherichia_coli                   <- Citrobacter_braakii_gca_001952715  x1
+  Mycobacterium_tuberculosis         <- Citrobacter_freundii_gca_003937345  x1
+  Shewanella_algae                   <- Citrobacter_freundii_gca_002151775  x1
+  Pseudomonas_aeruginosa             <- Citrobacter_freundii_gca_003571565  x1
+  Shewanella_algae                   <- Citrobacter_freundii_gca_005960425  x1
+  Yersinia_pestis                    <- Citrobacter_sp_cre_46_gca_003204265  x1
+  Shewanella_algae                   <- Citrobacter_sp_50677481_gca_001463265  x1
+  Streptococcus_pneumoniae           <- Clostridioides_difficile_y384_gca_000451045  x1
+  Pseudomonas_aeruginosa             <- Enterobacter_cloacae_gca_003573505  x1
+  Shewanella_algae                   <- Enterobacter_cloacae_gca_900075225  x1
+  Staphylococcus_aureus              <- Enterobacter_hormaechei_gca_002795185  x1
+  Shewanella_algae                   <- Enterobacter_hormaechei_gca_002785845  x1
+  Pseudomonas_aeruginosa             <- Enterobacter_roggenkampii_gca_000492435  x1
+  Escherichia_coli                   <- Escherichia_albertii_kf1_gca_000512125  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_005044635  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_003784285  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_900448615  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_005040215  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_005046505  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_005508815  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_001894465  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_003771465  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_005046335  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_003918035  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_001982585  x1
+  Escherichia_coli                   <- Escherichia_coli_kte182_gca_000408065  x1
+  Escherichia_coli                   <- Escherichia_coli_gca_005045735  x1
+  Mycobacterium_tuberculosis         <- Klebsiella_michiganensis_gca_003598595  x1
+  Mycobacterium_tuberculosis         <- Klebsiella_pneumoniae_gca_900515725  x1
+  Shewanella_algae                   <- Klebsiella_pneumoniae_gca_900501455  x1
+  Mycobacterium_tuberculosis         <- Lentibacillus_lipolyticus_gca_004145795  x1
+  Listeria_monocytogenes             <- Listeria_monocytogenes_serotype_1_2b_str_10_0811_gca_002214105  x1
+  Streptococcus_pneumoniae           <- Mycobacteroides_abscessus_subsp_massiliense_gca_900138605  x1
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_pao1_gca_000006765  x1
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_002968755  x1
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_005863695  x1
+  Pseudomonas_aeruginosa             <- Pseudomonas_aeruginosa_gca_002263585  x1
+  Pseudomonas_aeruginosa             <- Pseudomonas_putida_gca_002165665  x1
+  Listeria_monocytogenes             <- Salmonella_enterica_subsp_salamae_gca_003878455  x1
+  Staphylococcus_aureus              <- Staphylococcus_aureus_subsp_aureus_col_gca_000012045  x1
+  Streptococcus_pneumoniae           <- Staphylococcus_aureus_gca_005048335  x1
+  Streptococcus_pneumoniae           <- Staphylococcus_aureus_gca_002934885  x1
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_006364775  x1
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_900458275  x1
+  Streptococcus_pneumoniae           <- Staphylococcus_aureus_gca_005047485  x1
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005889995  x1
+  Staphylococcus_aureus              <- Staphylococcus_aureus_gca_005861995  x1
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_001203335  x1
+  Streptococcus_pneumoniae           <- Streptococcus_pneumoniae_gca_900034435  x1
+  Vibrio_cholerae                    <- Vibrio_cholerae_o395_gca_000016245  x1
+  Vibrio_cholerae                    <- Vibrio_cholerae_gca_005636155  x1
+  Xanthomonas_campestris             <- Xanthomonas_campestris_pv_campestris_gca_003413645  x1
+  Yersinia_pestis                    <- Yersinia_aldovae_gca_001091225  x1
+  Yersinia_pestis                    <- Yersinia_pestis_biovar_orientalis_str_ip275_gca_000168235  x1

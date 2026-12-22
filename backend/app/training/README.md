@@ -60,6 +60,7 @@ Every step also runs on its own, in this order. The numbers are the flow: `s03_1
 | Step | Command | What it does |
 |---|---|---|
 | 1 | `python -m app.training.s01_audit_external_set DIR --train-ncrna F --train-coding F` | is the external validation set really disjoint from the training data |
+| 1.1 | `python -m app.training.s01_1_scan_full_cds --hashes F --coding F --report F` | the same audit when the 4.38 GB coding FASTA is on the training machine: only a 12 MB hash file travels |
 | 2 | `python -m app.training.s02_exclude_overlap --check` | declare the assemblies that must not train, and count what that removes |
 | 3 | `python -m app.training.s03_sample_balanced` | draw the 1:1 coding sample with the declared seed |
 | 3.1 | `python -m app.training.s03_1_estimate_runtime` | estimate how long training will take (rough) |
@@ -69,6 +70,9 @@ Every step also runs on its own, in this order. The numbers are the flow: `s03_1
 | 6 | `python -m app.training.s06_train_full` | train the winner on the whole dataset (long) |
 | 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species |
 | 0 | `python -m app.training.s00_run_all [--until 5]` | steps 2 to 6 in order, stopping at the first failure |
+
+No step downloads anything. The large FASTA files are published on Zenodo; you fetch them once and
+pass their paths (`--coding`, `--ncRNA`), so they can live wherever you have room.
 
 There is no shell script and no `tmux`: a long step holds the terminal and writes its log as it
 goes, which is the only behaviour that is the same on every operating system. On Windows, leave the
