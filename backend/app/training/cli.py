@@ -1,4 +1,4 @@
-"""Command line: ``python -m app.training.cli build-table|compare ...`` (run from backend/)."""
+"""Command line: ``python -m app.training.cli build-table|compare|estimate|winner ...`` (run from backend/)."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -11,8 +11,12 @@ from app.training.dataset import (
 )
 from app.training.models import MODEL_NAMES
 from app.training.estimate import count_fasta_records, estimate, measure_fit_times
-from app.training.pipeline import compare_models
+from app.training.pipeline import compare_models, load_tuning, select_winner
 
+# `compare` options that decide the table, the split and the CV: a --from-tuning run takes them
+# from the search, so it fits on exactly the rows that were tuned on.
+STAGE_ARGS = ("table", "coding_protein", "ncRNA", "neg_ratio", "sample_seed", "seed", "test_size",
+              "cv", "scoring", "stratify", "class_balance")
 
 
 def main(argv=None) -> int:
@@ -46,7 +50,16 @@ def main(argv=None) -> int:
                            "n_negative/n_positive, tune lets the CV choose between that and 1 (doubles "
                            "the grid). Default none; use it whenever --neg-ratio leaves the classes skewed")
     comp.add_argument("--out", required=True)
-    comp.add_argument("--models", nargs="+", default=list(MODEL_NAMES), choices=MODEL_NAMES)
+    comp.add_argument("--models", nargs="+", default=None, choices=MODEL_NAMES,
+                      help="default: all, or with --from-tuning the models that search tuned")
+    stage = comp.add_mutually_exclusive_group()
+    stage.add_argument("--tune-only", action="store_true",
+                       help="only the hyper-parameter search: writes tuning.csv and tuning/, no model "
+                            "and no test metrics. Fit later with --from-tuning")
+    stage.add_argument("--from-tuning", metavar="RUN_DIR",
+                       help="skip the search and use the one in RUN_DIR (a --tune-only run). Data, "
+                            f"split and CV options ({', '.join(STAGE_ARGS)}) are taken from it, and the "
+                            "run refuses to start if the table or the split came out different")
     comp.add_argument("--cv", type=int, default=5)
     comp.add_argument("--scoring", default="f1", help="CV metric used to pick hyper-parameters")
     comp.add_argument("--min-f1", type=float, default=0.95,
@@ -68,7 +81,20 @@ def main(argv=None) -> int:
     est.add_argument("--n-iter", type=int, default=None)
     est.add_argument("--n-jobs", type=int, default=None)
     est.add_argument("--seed", type=int, default=42)
+
+    win = sub.add_parser("winner", help="Print the best model of a finished `compare` run")
+    win.add_argument("run_dir", help="the run's --out folder")
+    win.add_argument("--metric", default="cv_f1",
+                     help="results.csv column to maximise (default cv_f1: train CV, never the test split)")
     args = parser.parse_args(argv)
+
+    if args.command == "winner":
+        try:
+            row = select_winner(args.run_dir, args.metric)
+        except (ValueError, FileNotFoundError) as exc:
+            parser.exit(1, f"error: {exc}\n")
+        print(row["model"])
+        return 0
 
     if args.command == "estimate":
         fasta_args = [getattr(args, cls) for cls in CLASS_TO_LABEL]
@@ -88,6 +114,20 @@ def main(argv=None) -> int:
         fasta = {cls: Path(getattr(args, cls)).read_bytes() for cls in CLASS_TO_LABEL}
         save_table(build_table(fasta), args.out)
         return 0
+    tuned = None
+    if args.from_tuning:
+        try:
+            tuned = load_tuning(args.from_tuning)
+        except ValueError as exc:
+            parser.exit(1, f"error: {exc}\n")
+        stored = tuned.config.get("cli_args") or {}
+        for key in STAGE_ARGS:
+            given = getattr(args, key)
+            if given != comp.get_default(key) and given != stored.get(key):
+                parser.error(f"--{key.replace('_', '-')} comes from the search in {args.from_tuning} "
+                             f"({stored.get(key)!r}): leave it out")
+            setattr(args, key, stored.get(key))
+        args.save_sample = None  # the search already wrote it, and the same seed draws the same bytes
     fasta_args = {cls: getattr(args, cls) for cls in CLASS_TO_LABEL}
     if any(fasta_args.values()) and not all(fasta_args.values()):
         parser.error("give both --coding_protein and --ncRNA, or neither")
@@ -133,14 +173,19 @@ def main(argv=None) -> int:
     if summary["rows_with_group"] < summary["rows"]:
         print("WARNING: some rows have no group; the split will NOT be grouped by species")
     X, y, groups = split_xy(table)
+    models = args.models or (None if tuned else list(MODEL_NAMES))
     result = compare_models(
-        X, y, groups, args.models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
+        X, y, groups, models, args.test_size, args.cv, args.scoring, n_iter=args.n_iter, min_f1=args.min_f1,
         stratify=args.stratify, min_species_n=args.min_species_n, class_balance=args.class_balance,
-        seed=args.seed, n_jobs=args.n_jobs, output_dir=args.out,
+        seed=args.seed, n_jobs=args.n_jobs, output_dir=args.out, tune_only=args.tune_only, tuned=tuned,
+        extra_config={"cli_args": {key: getattr(args, key) for key in STAGE_ARGS}},
     )
     sp = result.config["species_summary"]
     print(f"species: {sp}")
     print(result.results.drop(columns=["best_params", "grid_edges"]).round(4).to_string(index=False))
+    if args.tune_only:
+        print(f"search saved in {args.out}; fit it with: compare --from-tuning {args.out} --out <dir>")
+        return 0
     for row in result.results.itertuples():
         if row.f1 < row.f1_default:
             print(f"WARNING: {row.model} scores F1 {row.f1:.4f} at its chosen cutoff {row.threshold:.6g} but "

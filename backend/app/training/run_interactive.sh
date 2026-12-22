@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Interactive launcher for the model comparison: asks for the parameters (Enter keeps the
-# default in brackets), shows the final commands and starts them in a detached tmux session.
+# Interactive launcher for the model comparison: asks what to do and the parameters (Enter keeps
+# the default in brackets), shows the final commands and starts them in a detached tmux session.
+# What to do:
+#   all   search the hyper-parameters, then fit and evaluate, in one run (runs/<exp>_<stamp>/)
+#   tune  only the search (runs/<exp>_tune_<stamp>/): no model, no test metrics
+#   fit   fit and evaluate from a finished search (runs/<exp>_fit_<stamp>/). Data, split and CV
+#         settings come from the search, and the run refuses to start if the table came out different.
 # Usage, from backend/:  bash app/training/run_interactive.sh [--dry-run]
 # --dry-run prints the commands and does not start anything.
 set -euo pipefail
@@ -38,6 +43,31 @@ PYEOF
 echo "threads available: $(nproc 2>/dev/null || echo '?')"
 echo
 
+ask_choice "What do you want to do? all = search + fit, tune = only the hyper-parameter search, fit = fit from a finished search" "all" "all tune fit"
+ACTION="$REPLY"
+DEFAULT_JOBS=$(( $(nproc 2>/dev/null || echo 4) - 2 )); [ "$DEFAULT_JOBS" -lt 1 ] && DEFAULT_JOBS=1
+STAMP="$(date +%Y%m%d_%H%M)"
+cmds=()
+
+if [ "$ACTION" = fit ]; then
+  searches=()  # finished searches, newest first (run_config.json is written last)
+  for dir in $(ls -d "$RUNS"/*_tune_*/ 2>/dev/null | sort -r); do
+    [ -f "$dir/run_config.json" ] && searches+=("${dir%/}")
+  done
+  [ "${#searches[@]}" -gt 0 ] || { echo "No finished search in $RUNS/*_tune_*/: run 'tune' first." >&2; exit 1; }
+  echo "Finished searches:"; printf '  %s\n' "${searches[@]}"
+  ask "Search folder(s) to fit, space-separated" "${searches[0]}"; FROM="$REPLY"
+  ask "Threads (n-jobs)" "$DEFAULT_JOBS"; JOBS="$REPLY"
+  ask "tmux session name" "crab_train"; SESSION="$REPLY"
+  mkdir -p "$RUNS"
+  echo; echo "Runs:"
+  for dir in $FROM; do
+    [ -f "$dir/run_config.json" ] || { echo "Not a finished search: $dir" >&2; exit 1; }
+    base="$(basename "$dir")"; out="$RUNS/${base%%_tune_*}_fit_$STAMP"
+    cmds+=("$PY -m app.training.cli compare --from-tuning $dir --out $out --n-jobs $JOBS > $out.txt 2>&1")
+    echo "  $dir -> $out  (log: $out.txt)"
+  done
+else
 ask_choice "Which experiment?" "balanced" "balanced full both"
 MODE="$REPLY"
 
@@ -57,14 +87,14 @@ ask "min-f1 (widen a grid edge only if CV F1 is below this)" "0.95"; MIN_F1="$RE
 ask_choice "Stratify by class?" "yes" "yes no"; STRAT="$REPLY"
 ask "Min sequences of EACH class for per-species precision/F1" "10"; MIN_SP="$REPLY"
 ask "Seed" "42"; SEED="$REPLY"
-DEFAULT_JOBS=$(( $(nproc 2>/dev/null || echo 4) - 2 )); [ "$DEFAULT_JOBS" -lt 1 ] && DEFAULT_JOBS=1
 ask "Threads (n-jobs)" "$DEFAULT_JOBS"; JOBS="$REPLY"
 ask "tmux session name" "crab_train"; SESSION="$REPLY"
-STAMP="$(date +%Y%m%d_%H%M)"
 
 common=(--test-size "$TEST_SIZE" --cv "$CV" --min-f1 "$MIN_F1" --min-species-n "$MIN_SP" --seed "$SEED" --n-jobs "$JOBS")
 [ "$N_ITER" != "all" ] && common+=(--n-iter "$N_ITER")
 [ "$STRAT" = "no" ] && common+=(--no-stratify)
+SUFFIX=""
+if [ "$ACTION" = tune ]; then common+=(--tune-only); SUFFIX="_tune"; fi
 
 need() {
   [ -f "$1" ] || { echo "Missing file: $1" >&2; exit 1; }
@@ -76,10 +106,9 @@ need() {
     [ "$REPLY" = "yes" ] || { echo "Cancelled."; exit 1; }
   fi
 }
-cmds=()
 add_run() {  # add_run name coding_fasta table models
   need "$2"; need "$DATA/ncRNA.fasta"
-  local out="$RUNS/${1}_$STAMP" extra=""
+  local out="$RUNS/${1}${SUFFIX}_$STAMP" extra=""
   if [ "$1" = full ]; then
     [ "$BALANCE" != none ] && extra="--class-balance $BALANCE"
     if [ "$RATIO" != all ]; then
@@ -103,6 +132,7 @@ esac
 case "$MODE" in
   full|both) add_run full "$DATA/cRNA_full.fasta" "$DATA/table_full.csv" "$MODELS_FULL" ;;
 esac
+fi
 
 echo; echo "Commands:"
 printf '  %s\n' "${cmds[@]}"

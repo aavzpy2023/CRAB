@@ -49,8 +49,12 @@ flowchart TD
 From `backend/`, with `numpy pandas scikit-learn joblib xgboost biopython pydantic` installed and the FASTA files in `app/training/datasets/` (`ncRNA.fasta` and `cRNA_full.fasta`):
 
 ```bash
-bash app/training/run_experiment.sh both --dry-run   # the paper's two runs, parameters fixed: balanced | full | both
-bash app/training/run_interactive.sh                 # asks for every parameter, to explore other settings
+bash app/training/run_experiment.sh both --dry-run   # the paper's two phases, parameters fixed: balanced | full | both
+bash app/training/run_experiment.sh full --model xgboost   # phase 2 alone; default: winner of the newest balanced run
+python -m app.training.cli winner app/training/runs/balanced_<stamp>   # best model of a run, by train CV F1
+bash app/training/run_interactive.sh                 # asks all | tune | fit, then every parameter, to explore other settings
+python -m app.training.cli compare ... --tune-only --out runs/x_tune      # only the hyper-parameter search
+python -m app.training.cli compare --from-tuning runs/x_tune --out runs/x_fit   # fit + evaluate on the same data and split
 python -m app.training.cli estimate --table app/training/datasets/table.csv \
     --coding_protein app/training/datasets/cRNA_full.fasta --ncRNA app/training/datasets/ncRNA.fasta
 python -m app.training.cli compare --help       # every option

@@ -87,6 +87,70 @@ def test_cli_end_to_end_from_fasta(tmp_path, capsys):
     assert "roc_auc" in capsys.readouterr().out
 
 
+def _table_csv(tmp_path):
+    (tmp_path / "coding.fa").write_bytes(synthetic_fasta(40, 0))
+    (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))
+    table_path = tmp_path / "table.csv"
+    main(["build-table", "--coding_protein", str(tmp_path / "coding.fa"),
+          "--ncRNA", str(tmp_path / "ncrna.fa"), "--out", str(table_path)])
+    return table_path
+
+
+def test_tune_then_fit_equals_one_run_and_writes_no_model_before_fitting(tmp_path):
+    table = str(_table_csv(tmp_path))
+    # class-balance gives SVM a class_weight dict with int keys, which must survive the round trip.
+    base = ["compare", "--table", table, "--cv", "3", "--models", "xgboost", "svm", "--class-balance", "auto"]
+    assert main([*base, "--out", str(tmp_path / "all")]) == 0
+    assert main([*base, "--out", str(tmp_path / "tune"), "--tune-only"]) == 0
+    tune_dir = tmp_path / "tune"
+    assert (tune_dir / "tuning.csv").is_file() and (tune_dir / "tuning" / "svm.joblib").is_file()
+    assert not (tune_dir / "results.csv").exists() and not (tune_dir / "models").exists()
+
+    assert main(["compare", "--from-tuning", str(tune_dir), "--out", str(tmp_path / "fit")]) == 0
+    one_go = pd.read_csv(tmp_path / "all" / "results.csv")
+    two_stages = pd.read_csv(tmp_path / "fit" / "results.csv")
+    pd.testing.assert_frame_equal(one_go, two_stages)
+    config = json.loads((tmp_path / "fit" / "run_config.json").read_text())
+    assert config["stage"] == "fit" and config["tuned_from"] == str(tune_dir)
+    assert (tmp_path / "fit" / "models" / "xgboost_booster.json").is_file()
+
+
+def test_fit_refuses_a_search_made_on_other_data_or_settings(tmp_path, capsys):
+    table_path = _table_csv(tmp_path)
+    tune_dir = tmp_path / "tune"
+    assert main(["compare", "--table", str(table_path), "--cv", "3", "--models", "xgboost",
+                 "--out", str(tune_dir), "--tune-only"]) == 0
+    with pytest.raises(SystemExit):
+        main(["compare", "--from-tuning", str(tune_dir), "--seed", "7", "--out", str(tmp_path / "x")])
+    assert "comes from the search" in capsys.readouterr().err
+
+    table = pd.read_csv(table_path)
+    table.iloc[1:].to_csv(table_path, index=False)
+    with pytest.raises(ValueError, match="other data or another split"):
+        main(["compare", "--from-tuning", str(tune_dir), "--out", str(tmp_path / "y")])
+
+    with pytest.raises(SystemExit):
+        main(["compare", "--from-tuning", str(tmp_path / "nothing"), "--out", str(tmp_path / "z")])
+
+
+def test_winner_ranks_by_train_cv_and_refuses_an_unfinished_run(tmp_path, capsys):
+    run = tmp_path / "run"
+    run.mkdir()
+    # Test F1 and CV F1 disagree on purpose: the test split must never choose the algorithm.
+    pd.DataFrame({"model": ["xgboost", "svm", "random_forest"], "cv_f1": [0.97, 0.99, 0.95],
+                  "f1": [0.99, 0.96, 0.95]}).to_csv(run / "results.csv", index=False)
+    with pytest.raises(SystemExit) as exc:
+        main(["winner", str(run)])
+    assert exc.value.code == 1
+    assert "did not finish" in capsys.readouterr().err
+
+    (run / "run_config.json").write_text("{}")
+    assert main(["winner", str(run)]) == 0
+    assert capsys.readouterr().out.strip() == "svm"
+    assert main(["winner", str(run), "--metric", "f1"]) == 0
+    assert capsys.readouterr().out.strip() == "xgboost"
+
+
 def _fasta_payload():
     return {"coding_protein": synthetic_fasta(40, 0), "ncRNA": synthetic_fasta(40, 1)}
 
