@@ -21,9 +21,9 @@ import argparse
 from pathlib import Path
 
 from app.training import DEFAULT_SEED
-from app.training.models import MODEL_NAMES
+from app.training.modules.models import MODEL_NAMES
 from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
-from app.training.steps import (
+from app.training.modules.steps import (
     DATA, RUNS, banner, check_packages, default_jobs, finished_runs, need_file, require_backend_cwd,
     run_cli, stamp, warn_if_huge,
 )
@@ -35,7 +35,7 @@ def resolve_model(model: str | None, source: Path | None) -> tuple[str, str]:
     """The algorithm to train, and in one phrase where it came from, for the log's first line."""
     if model:
         return model, "given with --model"
-    from app.training.pipeline import select_winner
+    from app.training.modules.pipeline import select_winner
 
     run_dir = source
     if run_dir is None:

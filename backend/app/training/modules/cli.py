@@ -1,4 +1,4 @@
-"""Command line: ``python -m app.training.cli build-table|compare|estimate|winner ...`` (run from backend/)."""
+"""Command line: ``python -m app.training.modules.cli build-table|compare|estimate|winner ...`` (run from backend/)."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -6,14 +6,13 @@ from pathlib import Path
 import pandas as pd
 
 from app.training import DEFAULT_SEED
-from app.training.dataset import (
-    CLASS_TO_LABEL, build_table, group_summary, prepare_table, sample_fasta_records, save_table,
+from app.training.modules.dataset import (
+    CLASS_TO_LABEL, build_table, group_summary, prepare_table, read_exclusions, sample_fasta_records, save_table,
     sha256_file, split_xy,
 )
-from app.training.models import MODEL_NAMES
-from app.training.estimate import count_fasta_records, estimate, measure_fit_times
-from app.training.pipeline import compare_models, load_tuning, select_winner
-from app.training.s02_exclude_overlap import read_list as read_exclusions
+from app.training.modules.models import MODEL_NAMES
+from app.training.modules.estimate import count_fasta_records, estimate, measure_fit_times
+from app.training.modules.pipeline import compare_models, load_tuning, select_winner
 
 # `compare` options that decide the table, the split and the CV: a --from-tuning run takes them
 # from the search, so it fits on exactly the rows that were tuned on.
@@ -151,7 +150,7 @@ def main(argv=None) -> int:
             fasta["coding_protein"] = sample_fasta_records(source, k, sample_seed)
             provenance["subsample"] = {
                 "class": "coding_protein",
-                "sampler": "app.training.dataset.sample_fasta_records (reservoir, random.Random)",
+                "sampler": "app.training.modules.dataset.sample_fasta_records (reservoir, random.Random)",
                 "seed": sample_seed, "k": k, "neg_ratio": args.neg_ratio,
                 "source": str(source.resolve()), "source_sha256": sha256_file(source),
             }

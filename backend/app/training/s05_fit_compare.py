@@ -19,7 +19,7 @@ Run it from ``backend/``::
 import argparse
 from pathlib import Path
 
-from app.training.steps import (
+from app.training.modules.steps import (
     RUNS, banner, check_packages, default_jobs, finished_runs, require_backend_cwd, run_cli, stamp,
 )
 

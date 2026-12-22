@@ -4,8 +4,8 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from app.training.dataset import FEATURE_COLUMNS, GROUP_COLUMN, ID_COLUMN, LABEL_COLUMN
-from app.training.models import get_model_specs
+from app.training.modules.dataset import FEATURE_COLUMNS, GROUP_COLUMN, ID_COLUMN, LABEL_COLUMN
+from app.training.modules.models import get_model_specs
 
 _BASES = np.array(list("ACGT"))
 

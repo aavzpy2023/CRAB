@@ -75,14 +75,18 @@ goes, which is the only behaviour that is the same on every operating system. On
 window open for step 6; it takes hours. Step 4 alone, on the 31 MB published sample, runs on an
 ordinary laptop.
 
-The commands below are the layer underneath, for anything the steps do not cover:
+Everything that is not a step lives in `app/training/modules/`: `dataset.py`, `models.py`,
+`tuning.py`, `evaluation.py`, `pipeline.py`, `estimate.py`, `cli.py` and `steps.py`. A step imports
+from there; nothing in there imports a step.
+
+The commands below are that layer, for anything the steps do not cover:
 
 ```bash
-python -m app.training.cli compare ... --tune-only --out runs/x_tune      # only the hyper-parameter search
-python -m app.training.cli compare --from-tuning runs/x_tune --out runs/x_fit   # fit + evaluate on the same data and split
-python -m app.training.cli estimate --table app/training/datasets/table.csv \
+python -m app.training.modules.cli compare ... --tune-only --out runs/x_tune      # only the hyper-parameter search
+python -m app.training.modules.cli compare --from-tuning runs/x_tune --out runs/x_fit   # fit + evaluate on the same data and split
+python -m app.training.modules.cli estimate --table app/training/datasets/table.csv \
     --coding_protein app/training/datasets/cRNA_full.fasta --ncRNA app/training/datasets/ncRNA.fasta
-python -m app.training.cli compare --help       # every option
+python -m app.training.modules.cli compare --help       # every option
 ```
 
 `estimate` counts the records and extrapolates the fit time from small measured fits. It is a rough range and tends to be low (about 2x on a medium run).

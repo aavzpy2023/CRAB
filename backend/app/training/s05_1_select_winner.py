@@ -18,7 +18,7 @@ Run it from ``backend/``::
 import argparse
 from pathlib import Path
 
-from app.training.steps import banner, check_packages, finished_runs, require_backend_cwd
+from app.training.modules.steps import banner, check_packages, finished_runs, require_backend_cwd
 
 STEP = "s05_1"
 
@@ -32,7 +32,7 @@ def main(argv=None) -> int:
 
     require_backend_cwd()
     check_packages()
-    from app.training.pipeline import select_winner
+    from app.training.modules.pipeline import select_winner
 
     run_dir = args.run_dir
     if run_dir is None:

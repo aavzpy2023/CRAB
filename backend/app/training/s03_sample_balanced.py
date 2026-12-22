@@ -22,7 +22,7 @@ import hashlib
 from pathlib import Path
 
 from app.training import DEFAULT_SEED
-from app.training.steps import DATA, banner, check_packages, need_file, require_backend_cwd
+from app.training.modules.steps import DATA, banner, check_packages, need_file, require_backend_cwd
 
 STEP = "s03"
 
@@ -44,7 +44,7 @@ def sample_path(seed: int) -> Path:
 
 def draw(coding: Path, ncrna: Path, seed: int, neg_ratio: float, out: Path) -> dict:
     """Write ``neg_ratio`` coding sequences per ncRNA to ``out`` and report what was drawn."""
-    from app.training.dataset import sample_fasta_records
+    from app.training.modules.dataset import sample_fasta_records
 
     n_ncrna = count_records(ncrna)
     k = int(round(n_ncrna * neg_ratio))

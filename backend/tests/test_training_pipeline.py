@@ -6,9 +6,9 @@ import pandas as pd
 import pytest
 import xgboost as xgb
 
-import app.training.pipeline as pipeline
-from app.training.cli import main
-from app.training.dataset import FEATURE_COLUMNS, GROUP_COLUMN, split_xy
+import app.training.modules.pipeline as pipeline
+from app.training.modules.cli import main
+from app.training.modules.dataset import FEATURE_COLUMNS, GROUP_COLUMN, split_xy
 from tests.training_helpers import light_specs, synthetic_fasta, synthetic_table
 
 
@@ -156,7 +156,7 @@ def _fasta_payload():
 
 
 def test_prepare_table_builds_loads_and_rebuilds_a_stale_cache(tmp_path):
-    from app.training.dataset import group_summary, prepare_table
+    from app.training.modules.dataset import group_summary, prepare_table
 
     fasta = _fasta_payload()
     path = tmp_path / "t.csv"
@@ -182,7 +182,7 @@ def test_a_table_cached_under_another_grouping_is_rebuilt(tmp_path):
     """A table whose group column means something else must not be reused: the split assumes
     the current meaning, and the old one put strains of a species on both sides."""
     import json
-    from app.training.dataset import prepare_table
+    from app.training.modules.dataset import prepare_table
 
     fasta = _fasta_payload()
     path = tmp_path / "t.csv"
@@ -220,7 +220,7 @@ def test_cli_requires_table_or_both_fasta(tmp_path):
 
 
 def test_stratify_keeps_class_ratio_and_unstratified_split_is_grouped():
-    from app.training.dataset import train_test_indices
+    from app.training.modules.dataset import train_test_indices
 
     y = (np.arange(100) % 10 == 0).astype(int)
     groups = np.array([f"g{i // 5}" for i in range(100)])
@@ -231,8 +231,8 @@ def test_stratify_keeps_class_ratio_and_unstratified_split_is_grouped():
 
 
 def test_species_report_and_per_species_outputs(tmp_path):
-    from app.training.dataset import fold_class_counts, species_report
-    from app.training.evaluation import per_species_metrics
+    from app.training.modules.dataset import fold_class_counts, species_report
+    from app.training.modules.evaluation import per_species_metrics
 
     y = np.array([0, 0, 0, 1, 1, 1, 1, 0])
     groups = np.array(["a", "a", "a", "b", "b", "b", "b", "c"])
@@ -255,7 +255,7 @@ def test_species_report_and_per_species_outputs(tmp_path):
 
 
 def test_estimate_counts_records_and_extrapolates(tmp_path):
-    from app.training.estimate import count_fasta_records, estimate, fit_power_law, measure_fit_times
+    from app.training.modules.estimate import count_fasta_records, estimate, fit_power_law, measure_fit_times
 
     path = tmp_path / "x.fa"
     path.write_bytes(synthetic_fasta(7, 0))
@@ -274,7 +274,7 @@ def test_estimate_counts_records_and_extrapolates(tmp_path):
 
 
 def test_sample_fasta_records_is_streaming_deterministic_and_bounded(tmp_path):
-    from app.training.dataset import sample_fasta_records
+    from app.training.modules.dataset import sample_fasta_records
     from app.utils.fasta_parser import parse_fasta_bytes
 
     path = tmp_path / "big.fa"
@@ -308,7 +308,7 @@ def _compare_argv(tmp_path, out, *extra):
 def test_subsample_is_saved_and_its_provenance_recorded(tmp_path):
     """Without the seed, the source hash and the sample itself, a balanced run cannot be
     traced back to the data it used: that is what has to be declared in a paper."""
-    from app.training.dataset import sha256_file
+    from app.training.modules.dataset import sha256_file
     from app.utils.fasta_parser import parse_fasta_bytes
 
     (tmp_path / "coding.fa").write_bytes(synthetic_fasta(200, 0))
@@ -415,9 +415,9 @@ def test_every_entry_point_declares_the_same_seed():
     import inspect
 
     from app.training import DEFAULT_SEED
-    from app.training.dataset import sample_fasta_records, train_test_indices
-    from app.training.models import get_model_specs
-    from app.training.tuning import tune
+    from app.training.modules.dataset import sample_fasta_records, train_test_indices
+    from app.training.modules.models import get_model_specs
+    from app.training.modules.tuning import tune
 
     assert DEFAULT_SEED != 42
     for func in (pipeline.compare_models, sample_fasta_records, train_test_indices, get_model_specs, tune):

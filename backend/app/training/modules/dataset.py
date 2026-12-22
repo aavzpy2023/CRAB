@@ -260,6 +260,22 @@ def _fingerprint(fasta_by_class: Mapping[str, bytes], exclude: frozenset = froze
             **{name: hashlib.sha256(content).hexdigest() for name, content in sorted(fasta_by_class.items())}}
 
 
+def read_exclusions(path: str | Path) -> list:
+    """Assembly labels listed in an exclusions file, ignoring ``#`` comments and blank lines.
+
+    Lives here, with the data, because ``cli`` must read the list without depending on the step that
+    writes it: the steps use the modules, never the other way round.
+    """
+    if not Path(path).is_file():
+        return []
+    labels = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            labels.append(line)
+    return labels
+
+
 def sha256_file(path: str | Path) -> str:
     """Digest of a file read in blocks, so a multi-GB FASTA does not land in memory."""
     digest = hashlib.sha256()
@@ -365,7 +381,7 @@ def species_report(y: np.ndarray, groups: Optional[np.ndarray], min_n: int = 10)
 
 def fold_class_counts(y, groups, cv, seed, stratify):
     """Class counts of each CV validation fold; warns when a fold lacks a class."""
-    from app.training.tuning import make_folds
+    from app.training.modules.tuning import make_folds
 
     placeholder = np.zeros(len(y))
     rows = []

@@ -12,7 +12,7 @@ from sklearn.model_selection import (
 )
 
 from app.training import DEFAULT_SEED
-from app.training.models import ModelSpec
+from app.training.modules.models import ModelSpec
 
 
 def make_folds(groups: Optional[np.ndarray], cv: int, seed: int, stratify: bool = True):

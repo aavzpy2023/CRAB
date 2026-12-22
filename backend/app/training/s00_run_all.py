@@ -25,7 +25,7 @@ Run it from ``backend/``::
 import argparse
 
 from app.training import DEFAULT_SEED
-from app.training.steps import banner, check_packages, default_jobs, require_backend_cwd
+from app.training.modules.steps import banner, check_packages, default_jobs, require_backend_cwd
 
 STEP = "s00"
 

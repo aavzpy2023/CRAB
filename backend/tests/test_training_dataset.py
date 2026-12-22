@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from app.training.dataset import (
+from app.training.modules.dataset import (
     FEATURE_COLUMNS, GROUP_COLUMN, LABEL_COLUMN, build_table, load_table, save_table,
     binomial, species_from_header, split_xy, train_test_indices, validate_table,
 )
@@ -150,7 +150,7 @@ def test_the_api_parser_stays_strict_on_a_users_upload():
 def test_parse_stats_reach_the_saved_table_metadata(tmp_path):
     import json
 
-    from app.training.dataset import prepare_table
+    from app.training.modules.dataset import prepare_table
 
     fasta = {"coding_protein": _many(b"c", b"ACGTACGTACGT") + b">bad|Esch_gca_1\nACGTRYKMACGT\n",
              "ncRNA": _many(b"n", b"TTTAAATTTAAA")}

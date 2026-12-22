@@ -6,7 +6,7 @@ call, because the same files are meant to run on Windows and to be shipped insid
 for a reviewer to follow (user decision, 2026-12-22).
 
 A step never reimplements the training logic: it builds the argument list for
-``app.training.cli`` and calls it in this same process, so there is one implementation of every
+``app.training.modules.cli`` and calls it in this same process, so there is one implementation of every
 computation and the exact command is printed before it runs.
 """
 import importlib
@@ -115,14 +115,14 @@ class _Tee:
 
 
 def run_cli(argv: List[str], log: Optional[Path] = None, title: str = "") -> int:
-    """Print the command, then run ``app.training.cli`` with it in this process.
+    """Print the command, then run ``app.training.modules.cli`` with it in this process.
 
     In-process on purpose: a subprocess would need the interpreter's path resolved differently on
     each platform, and the exception of a failed run would be lost behind an exit code.
     """
-    from app.training.cli import main as cli_main
+    from app.training.modules.cli import main as cli_main
 
-    printable = "python -m app.training.cli " + " ".join(str(a) for a in argv)
+    printable = "python -m app.training.modules.cli " + " ".join(str(a) for a in argv)
     if title:
         print(f"\n-- {title}")
     print(f"   {printable}")

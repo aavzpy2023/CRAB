@@ -25,7 +25,7 @@ import importlib
 from typing import List, Tuple
 
 from app.training import DEFAULT_SEED
-from app.training.steps import ask, ask_choice, check_packages, confirm, default_jobs, require_backend_cwd
+from app.training.modules.steps import ask, ask_choice, check_packages, confirm, default_jobs, require_backend_cwd
 
 #: (key shown in the menu, what it does, module to import)
 MENU: List[Tuple[str, str, str]] = [

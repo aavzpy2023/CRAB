@@ -18,12 +18,12 @@ import sklearn
 import xgboost
 
 from app.training import DEFAULT_SEED
-from app.training.dataset import fold_class_counts, species_report, train_test_indices
-from app.training.evaluation import (
+from app.training.modules.dataset import fold_class_counts, species_report, train_test_indices
+from app.training.modules.evaluation import (
     decision_scores, default_threshold, evaluate, per_species_metrics,
 )
-from app.training.models import get_model_specs
-from app.training.tuning import TuningResult, default_n_jobs, fit_best, oof_thresholds, tune
+from app.training.modules.models import get_model_specs
+from app.training.modules.tuning import TuningResult, default_n_jobs, fit_best, oof_thresholds, tune
 from app.utils.model_loader import write_metadata
 
 # Settings a fit stage must share with its search, besides the data and split fingerprint.

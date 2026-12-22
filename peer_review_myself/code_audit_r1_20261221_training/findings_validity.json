@@ -1,0 +1,41 @@
+[
+  {
+    "lens": "validity",
+    "severity": "major",
+    "category": "model-selection-leakage",
+    "location": "backend/app/training/run_experiment.sh:76-78",
+    "quote": "add_run full \"--coding_protein $FULL --ncRNA $NCRNA --table $DATA/table_full.csv \\\n--models xgboost --class-balance auto\"",
+    "observation": "The winning algorithm is chosen in the balanced experiment and then fixed for the full experiment. The balanced run's 30,196 ncRNA are the whole of ncRNA.fasta and its 30,196 coding sequences are a subsample of cRNA_full.fasta (provenance.subsample.source_sha256 fec8836f...), so every sequence that informed the choice of XGBoost is also in the full run's data. The full run re-splits independently, so about 6,041 ncRNA that informed the choice land in its test split (test_class_counts {'0': 850884, '1': 6041}).",
+    "criterion": "Model selection must be nested inside the evaluation it is reported with, or declared as a separate experiment whose selection data is disjoint from the reported test set.",
+    "evidence": "Data-flow trace of cli.py:97-120 (the sample is drawn from cRNA_full.fasta) plus run_config.json of both runs: balanced provenance.subsample.source == full source_paths.coding_protein; ncRNA sha256 5b17ea81... identical in both. Not reran: the magnitude below is estimated, not measured.",
+    "paper_impact": "The full run's headline test F1 (0.9614) is optimistically biased by the choice of the best of three algorithms made on overlapping data. Estimated small: the three candidates lie within 0.009 F1 of each other on the balanced set, so the inflation from picking the maximum is bounded by roughly that order. The balanced experiment taken on its own is unaffected and its ranking stands. ADDRESSABLE: declare the design, do not silently present the full run as an independent evaluation of a freely chosen model.",
+    "requested_action": "Either state in Methods that the algorithm was selected on the balanced experiment and that the full run characterises that algorithm rather than selecting it, or select inside the full run's training split only. Deriving --models from the balanced results.csv makes the dependency explicit but does not remove it.",
+    "confidence": "high"
+  },
+  {
+    "lens": "validity",
+    "severity": "minor",
+    "category": "leakage-guard-fragility",
+    "location": "backend/app/training/dataset.py:148-149",
+    "quote": "if GROUP_COLUMN in table.columns and table[GROUP_COLUMN].notna().all():\n        groups = table[GROUP_COLUMN].to_numpy()",
+    "observation": "Grouping is all-or-nothing: a single row whose header does not match the Ensembl species pattern makes groups None, which drops species-disjoint splitting for the entire run. cli.py:133 does print a warning, so the condition is announced rather than hidden.",
+    "criterion": "A leakage guard should degrade per row, or stop the run, rather than switch itself off globally.",
+    "evidence": "tests/test_audit_validity.py::test_one_missing_group_silently_disables_grouping passes (one NaN group -> groups is None). Both published runs are unaffected: group_summary reports rows_with_group == rows and run_config.grouped_split is true for both.",
+    "paper_impact": "None on the published runs; verified grouped. A hazard for any future run on headers of another provenance, where it would silently become a random split and inflate every metric.",
+    "requested_action": "Raise on unparsed headers, or drop those rows and count them in parse_stats, instead of disabling grouping for the whole table.",
+    "confidence": "high"
+  },
+  {
+    "lens": "validity",
+    "severity": "info",
+    "category": "fold-independence",
+    "location": "backend/app/training/pipeline.py:72-73",
+    "quote": "n_pos = int((y_train == 1).sum())\n    pos_weight = (len(y_train) - n_pos) / n_pos if n_pos else None",
+    "observation": "pos_weight is computed once from the whole training split and then applied inside every CV fold, so each fold's weight reflects the class ratio of its own validation rows too. sklearn's class_weight='balanced' would recompute it per fit from fold-train only.",
+    "criterion": "Anything fitted should see only the training rows of its fold.",
+    "evidence": "Data-flow trace: pipeline.py:73 -> get_model_specs(..., pos_weight) -> models._balanced, a constant in the grid. tests/test_audit_validity.py::test_pos_weight_comes_from_the_training_split_only confirms it is computed from train only (not from the whole dataset), which is the part that would matter.",
+    "paper_impact": "Negligible and not worth reporting as a limitation: with stratified folds at 141:1 the ratio differs between fold-train and train by well under 1%, and the weight is not selected by the CV. Recorded so a reproducibility reviewer's question has an answer.",
+    "requested_action": "None required. If asked, state that the weight is the training-split prevalence, fixed a priori, not tuned.",
+    "confidence": "high"
+  }
+]

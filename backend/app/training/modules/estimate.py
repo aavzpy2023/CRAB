@@ -15,9 +15,9 @@ from sklearn.base import clone
 from sklearn.model_selection import ParameterGrid
 
 from app.training import DEFAULT_SEED
-from app.training.dataset import FEATURE_COLUMNS, LABEL_COLUMN
-from app.training.models import get_model_specs
-from app.training.tuning import default_n_jobs
+from app.training.modules.dataset import FEATURE_COLUMNS, LABEL_COLUMN
+from app.training.modules.models import get_model_specs
+from app.training.modules.tuning import default_n_jobs
 
 SVC_CACHE_MB = 200  # sklearn SVC default cache_size, per worker
 

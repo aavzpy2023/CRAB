@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from app.training.dataset import split_xy
-from app.training.evaluation import decision_scores, evaluate
-from app.training.models import MODEL_NAMES, get_model_specs
-from app.training.tuning import fit_best, tune
+from app.training.modules.dataset import split_xy
+from app.training.modules.evaluation import decision_scores, evaluate
+from app.training.modules.models import MODEL_NAMES, get_model_specs
+from app.training.modules.tuning import fit_best, tune
 from tests.training_helpers import light_specs, synthetic_table
 
 
@@ -103,7 +103,7 @@ def test_decision_scores_falls_back_to_decision_function():
 
 
 def test_default_n_jobs_leaves_two_threads_for_the_system(monkeypatch):
-    from app.training import tuning
+    from app.training.modules import tuning
     monkeypatch.setattr(tuning.os, "cpu_count", lambda: 48)
     assert tuning.default_n_jobs() == 46
     monkeypatch.setattr(tuning.os, "cpu_count", lambda: 2)
@@ -121,7 +121,7 @@ def test_fit_best_gives_threads_to_multithreaded_models_only(data):
 
 
 def test_edge_params_and_extend_grid():
-    from app.training.tuning import edge_params, extend_grid
+    from app.training.modules.tuning import edge_params, extend_grid
 
     grid = {"C": [0.1, 1, 10], "depth": [None, 3, 6], "gamma": ["scale", 0.01, 0.1]}
     edges = edge_params(grid, {"C": 10, "depth": 3, "gamma": 0.01})
@@ -144,7 +144,7 @@ def test_grid_widens_only_when_best_on_edge_and_below_min_f1(data):
 
 
 def test_oof_threshold_is_a_score_cutoff_that_separates_classes(data):
-    from app.training.tuning import oof_threshold
+    from app.training.modules.tuning import oof_threshold
 
     X, y, groups = data
     for name in ("random_forest", "svm"):
@@ -156,7 +156,7 @@ def test_oof_threshold_is_a_score_cutoff_that_separates_classes(data):
 
 
 def test_oof_thresholds_returns_f1_and_youden_cutoffs(data):
-    from app.training.tuning import oof_threshold, oof_thresholds
+    from app.training.modules.tuning import oof_threshold, oof_thresholds
 
     X, y, groups = data
     spec = light_specs(names=["random_forest"])["random_forest"]
@@ -171,9 +171,9 @@ def test_oof_thresholds_returns_f1_and_youden_cutoffs(data):
 
 
 def test_youden_cutoff_differs_from_f1_cutoff_when_imbalanced():
-    from app.training.models import ModelSpec
+    from app.training.modules.models import ModelSpec
     from sklearn.linear_model import LogisticRegression
-    from app.training.tuning import oof_thresholds
+    from app.training.modules.tuning import oof_thresholds
 
     rng = np.random.default_rng(0)
     y = np.array([1] * 100 + [0] * 1900)
@@ -187,7 +187,7 @@ def test_youden_cutoff_differs_from_f1_cutoff_when_imbalanced():
 def test_cutoff_captures_scores_equal_to_the_curve_threshold():
     """The cutoff is applied as ``score > cutoff`` everywhere, while the curves it comes
     from mean ``score >= t``; a tie exactly at the optimum must not fall on the wrong side."""
-    from app.training.tuning import cutoffs_from_scores
+    from app.training.modules.tuning import cutoffs_from_scores
 
     y = np.array([0, 0, 1, 1, 1])
     scores = np.array([0.1, 0.2, 0.7, 0.7, 0.7])
@@ -204,7 +204,7 @@ def test_cutoff_is_found_when_the_positive_class_is_rarer_than_the_top_percentil
     capped precision at the prevalence ratio.
     """
     from sklearn.metrics import f1_score
-    from app.training.tuning import cutoffs_from_scores
+    from app.training.modules.tuning import cutoffs_from_scores
 
     rng = np.random.default_rng(0)
     n_neg, n_pos = 200_000, 1_000  # 0.5 % positive
@@ -219,7 +219,7 @@ def test_cutoff_is_found_when_the_positive_class_is_rarer_than_the_top_percentil
 
 
 def test_oof_thresholds_can_return_the_scores_it_used(data):
-    from app.training.tuning import oof_thresholds
+    from app.training.modules.tuning import oof_thresholds
 
     X, y, groups = data
     spec = light_specs(names=["random_forest"])["random_forest"]

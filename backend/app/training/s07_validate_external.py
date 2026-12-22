@@ -26,9 +26,9 @@ from typing import Dict, Optional
 import numpy as np
 import pandas as pd
 
-from app.training.dataset import FEATURE_COLUMNS, binomial, iter_clean_records, new_parse_stats
+from app.training.modules.dataset import FEATURE_COLUMNS, binomial, iter_clean_records, new_parse_stats
 from app.training.s01_audit_external_set import CODING_GLOB, CODING_SUBDIR, NCRNA_GLOB
-from app.training.steps import DATA, banner, check_packages, require_backend_cwd
+from app.training.modules.steps import DATA, banner, check_packages, require_backend_cwd
 from app.utils.feature_extraction import extract_3mers
 
 STEP = "s07"
@@ -66,7 +66,7 @@ def score_species(model, threshold: float, ncrna_file: Path, coding_file: Option
     """Metrics of one species: its ncRNA are the positives, its coding sequences the negatives."""
     from sklearn.metrics import f1_score, matthews_corrcoef, precision_score, recall_score
 
-    from app.training.evaluation import decision_scores
+    from app.training.modules.evaluation import decision_scores
 
     frames, labels = [], []
     nc, nc_stats = features_of(ncrna_file)

@@ -36,7 +36,7 @@ from typing import Dict, Iterator, Optional, Set, Tuple
 
 import pandas as pd
 
-from app.training.dataset import binomial, species_from_header
+from app.training.modules.dataset import binomial, species_from_header
 
 NCRNA_GLOB = "*.ncrna.fa*"
 CODING_SUBDIR = "CDS"

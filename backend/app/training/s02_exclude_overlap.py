@@ -31,8 +31,8 @@ import argparse
 from pathlib import Path
 from typing import Dict, List
 
-from app.training.dataset import assembly_from_header, is_excluded
-from app.training.steps import DATA, banner, need_file, require_backend_cwd
+from app.training.modules.dataset import assembly_from_header, is_excluded, read_exclusions
+from app.training.modules.steps import DATA, banner, need_file, require_backend_cwd
 
 STEP = "s02"
 EXCLUSIONS_FILE = DATA / "excluded_assemblies.txt"
@@ -63,15 +63,8 @@ def write_list(path: Path = EXCLUSIONS_FILE) -> Path:
 
 
 def read_list(path: Path = EXCLUSIONS_FILE) -> List[str]:
-    """The labels in an exclusions file, ignoring comments and blank lines."""
-    if not Path(path).is_file():
-        return []
-    out = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            out.append(line)
-    return out
+    """The labels in an exclusions file. Thin alias of ``dataset.read_exclusions``."""
+    return read_exclusions(path)
 
 
 def count_in_fasta(path: Path, labels: List[str]) -> Dict[str, int]:

@@ -20,10 +20,10 @@ import argparse
 from pathlib import Path
 
 from app.training import DEFAULT_SEED
-from app.training.models import MODEL_NAMES
+from app.training.modules.models import MODEL_NAMES
 from app.training.s03_sample_balanced import sample_path
 from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
-from app.training.steps import (
+from app.training.modules.steps import (
     DATA, RUNS, banner, check_packages, default_jobs, need_file, require_backend_cwd, run_cli, stamp,
 )
 

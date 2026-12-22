@@ -15,7 +15,7 @@ import argparse
 from pathlib import Path
 
 from app.training import DEFAULT_SEED
-from app.training.steps import DATA, banner, check_packages, need_file, require_backend_cwd, run_cli
+from app.training.modules.steps import DATA, banner, check_packages, need_file, require_backend_cwd, run_cli
 
 STEP = "s03_1"
 
