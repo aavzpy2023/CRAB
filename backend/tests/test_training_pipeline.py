@@ -402,3 +402,27 @@ def test_a_saved_model_ships_the_cutoff_it_was_evaluated_at(tmp_path):
         meta = load_metadata(out / "models" / name)
         assert meta["threshold"] == pytest.approx(reported)
         assert meta["positive_class"] == "ncRNA"
+
+
+def test_every_entry_point_declares_the_same_seed():
+    """A seed spelled once per module drifts, and a drifted one silently redraws the CDS sample.
+
+    The paper names one seed, so every default must resolve to ``DEFAULT_SEED``; the launchers are
+    checked as text because shell cannot import it. 42 is excluded on purpose, to keep a published
+    run distinguishable from the co-author's original, unseeded draw.
+    """
+    import inspect
+    from pathlib import Path
+
+    from app.training import DEFAULT_SEED
+    from app.training.dataset import sample_fasta_records, train_test_indices
+    from app.training.models import get_model_specs
+    from app.training.tuning import tune
+
+    assert DEFAULT_SEED != 42
+    for func in (pipeline.compare_models, sample_fasta_records, train_test_indices, get_model_specs, tune):
+        assert inspect.signature(func).parameters["seed"].default == DEFAULT_SEED, func.__name__
+
+    training = Path(__file__).resolve().parents[1] / "app" / "training"
+    assert f'SEED="${{SEED:-{DEFAULT_SEED}}}"' in (training / "run_experiment.sh").read_text()
+    assert f'ask "Seed" "{DEFAULT_SEED}"' in (training / "run_interactive.sh").read_text()

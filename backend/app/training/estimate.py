@@ -14,6 +14,7 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.model_selection import ParameterGrid
 
+from app.training import DEFAULT_SEED
 from app.training.dataset import FEATURE_COLUMNS, LABEL_COLUMN
 from app.training.models import get_model_specs
 from app.training.tuning import default_n_jobs
@@ -42,7 +43,7 @@ def _candidates(grid: Dict, k: int = 3) -> List[Dict]:
 
 
 def measure_fit_times(
-    table: pd.DataFrame, model_names: List[str], sizes: List[int], seed: int = 42, max_fit_s: float = 60.0,
+    table: pd.DataFrame, model_names: List[str], sizes: List[int], seed: int = DEFAULT_SEED, max_fit_s: float = 60.0,
 ) -> Dict[str, Dict[int, float]]:
     """Mean single-thread fit time (s) per model and size; stops growing a model past ``max_fit_s``."""
     times: Dict[str, Dict[int, float]] = {}
@@ -79,7 +80,7 @@ def fit_power_law(points: Dict[int, float]):
 
 def estimate(
     times: Dict[str, Dict[int, float]], total_rows: int, cv: int = 5, test_size: float = 0.2,
-    n_iter: Optional[int] = None, n_jobs: Optional[int] = None, seed: int = 42,
+    n_iter: Optional[int] = None, n_jobs: Optional[int] = None, seed: int = DEFAULT_SEED,
 ) -> pd.DataFrame:
     """One row per model: fitted exponent, fits to run, CPU hours and a wall-clock range."""
     n_jobs = default_n_jobs() if n_jobs is None else n_jobs

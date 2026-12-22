@@ -17,6 +17,7 @@ import pandas as pd
 import sklearn
 import xgboost
 
+from app.training import DEFAULT_SEED
 from app.training.dataset import fold_class_counts, species_report, train_test_indices
 from app.training.evaluation import (
     decision_scores, default_threshold, evaluate, per_species_metrics,
@@ -91,7 +92,7 @@ def compare_models(
     cv: int = 5,
     scoring: str = "f1",
     n_iter: Optional[int] = None,
-    seed: int = 42,
+    seed: int = DEFAULT_SEED,
     n_jobs: Optional[int] = None,
     min_f1: float = 0.95,
     stratify: bool = True,
@@ -260,7 +261,7 @@ def save_comparison(comparison: ComparisonResult, output_dir: str | Path) -> Non
     for name, table in comparison.per_species.items():
         table.to_csv(out / f"per_species_{name}.csv", index=False)
     cutoffs = comparison.results.set_index("model")["threshold"]
-    seed = comparison.config.get("seed", 42)
+    seed = comparison.config["seed"]  # compare_models always records it
     for name, model in comparison.models.items():
         _save_model(out, name, model, comparison.tuning[name], float(cutoffs[name]), seed)
 

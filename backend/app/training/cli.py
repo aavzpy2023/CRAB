@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from app.training import DEFAULT_SEED
 from app.training.dataset import (
     CLASS_TO_LABEL, build_table, group_summary, prepare_table, sample_fasta_records, save_table,
     sha256_file, split_xy,
@@ -66,7 +67,7 @@ def main(argv=None) -> int:
                       help="if the best value is on a grid edge and CV score is below this, widen the grid once")
     comp.add_argument("--n-iter", type=int, default=None, help="random search size (default: full grid)")
     comp.add_argument("--test-size", type=float, default=0.2)
-    comp.add_argument("--seed", type=int, default=42)
+    comp.add_argument("--seed", type=int, default=DEFAULT_SEED)
     comp.add_argument("--n-jobs", type=int, default=None, help="threads (default: all but 2)")
     est = sub.add_parser("estimate", help="Estimate the run time of `compare` for a given data size")
     est.add_argument("--table", required=True, help="existing table used to time small fits")
@@ -80,7 +81,7 @@ def main(argv=None) -> int:
     est.add_argument("--test-size", type=float, default=0.2)
     est.add_argument("--n-iter", type=int, default=None)
     est.add_argument("--n-jobs", type=int, default=None)
-    est.add_argument("--seed", type=int, default=42)
+    est.add_argument("--seed", type=int, default=DEFAULT_SEED)
 
     win = sub.add_parser("winner", help="Print the best model of a finished `compare` run")
     win.add_argument("run_dir", help="the run's --out folder")

@@ -11,6 +11,7 @@ from sklearn.model_selection import (
     cross_val_predict,
 )
 
+from app.training import DEFAULT_SEED
 from app.training.models import ModelSpec
 
 
@@ -46,7 +47,7 @@ def _search(
     cv: int = 5,
     scoring: str = "roc_auc",
     n_iter: Optional[int] = None,
-    seed: int = 42,
+    seed: int = DEFAULT_SEED,
     n_jobs: Optional[int] = None,
     stratify: bool = True,
 ) -> TuningResult:
@@ -115,7 +116,7 @@ def tune(
     cv: int = 5,
     scoring: str = "f1",
     n_iter: Optional[int] = None,
-    seed: int = 42,
+    seed: int = DEFAULT_SEED,
     n_jobs: Optional[int] = None,
     min_f1: float = 0.95,
     stratify: bool = True,
@@ -171,7 +172,7 @@ def cutoffs_from_scores(y: np.ndarray, scores: np.ndarray) -> Dict[str, float]:
 
 def oof_thresholds(
     spec: ModelSpec, best_params: Dict[str, Any], X: pd.DataFrame, y: np.ndarray,
-    groups: Optional[np.ndarray] = None, cv: int = 5, seed: int = 42, n_jobs: Optional[int] = None,
+    groups: Optional[np.ndarray] = None, cv: int = 5, seed: int = DEFAULT_SEED, n_jobs: Optional[int] = None,
     stratify: bool = True, return_scores: bool = False,
 ) -> Dict[str, float]:
     """Cutoffs from out-of-fold predictions of the training set; see ``cutoffs_from_scores``.

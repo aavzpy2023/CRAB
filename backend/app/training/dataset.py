@@ -21,6 +21,7 @@ from sklearn.model_selection import (
     GroupShuffleSplit, ShuffleSplit, StratifiedGroupKFold, StratifiedKFold,
 )
 
+from app.training import DEFAULT_SEED
 from app.utils.feature_extraction import KMER_KEYS, extract_3mers
 from app.utils.validators import clean_sequence
 
@@ -179,7 +180,7 @@ def train_test_indices(
     y: np.ndarray,
     groups: Optional[np.ndarray] = None,
     test_size: float = 0.2,
-    seed: int = 42,
+    seed: int = DEFAULT_SEED,
     stratify: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Hold-out split; with ``groups`` no group appears on both sides.
@@ -338,7 +339,7 @@ def fold_class_counts(y, groups, cv, seed, stratify):
     return rows
 
 
-def sample_fasta_records(path: str | Path, k: int, seed: int = 42) -> bytes:
+def sample_fasta_records(path: str | Path, k: int, seed: int = DEFAULT_SEED) -> bytes:
     """Uniform random sample of ``k`` records of a FASTA, read in one streaming pass.
 
     Reservoir sampling: memory is proportional to ``k``, not to the file, so a multi-GB

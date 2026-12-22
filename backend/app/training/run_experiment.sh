@@ -20,7 +20,8 @@
 #                                                archive), the balanced run uses it as it is and
 #                                                gets the same table, since the bytes are the same.
 # Env: PYTHON (default: python on PATH), N_JOBS (default: all threads minus 2),
-#      SESSION (default crab_paper), SEED (default 42; changing it gives another sample and split).
+#      SESSION (default crab_paper), SEED (default 2027, the seed the paper declares; changing it
+#      gives another CDS sample and another split, so the published numbers need it as it is).
 set -euo pipefail
 
 USAGE="usage: bash app/training/run_experiment.sh [balanced|full|both] [--model NAME | --from RUN_DIR] [--dry-run]"
@@ -43,7 +44,7 @@ done
 # Absolute path: tmux may start with another PATH (e.g. conda base) and pick the wrong python.
 PY="$(command -v "${PYTHON:-python}")" || { echo "python not found" >&2; exit 1; }
 SESSION="${SESSION:-crab_paper}"
-SEED="${SEED:-42}"
+SEED="${SEED:-2027}"
 JOBS="${N_JOBS:-$(( $(nproc 2>/dev/null || echo 4) - 2 ))}"
 [ "$JOBS" -lt 1 ] && JOBS=1
 DATA="app/training/datasets"

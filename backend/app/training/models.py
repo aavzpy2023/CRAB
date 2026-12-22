@@ -14,6 +14,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from xgboost import XGBClassifier
 
+from app.training import DEFAULT_SEED
+
 MODEL_NAMES = ("xgboost", "random_forest", "svm")
 
 
@@ -25,7 +27,7 @@ class ModelSpec:
 
 
 def get_model_specs(
-    seed: int = 42,
+    seed: int = DEFAULT_SEED,
     names: Optional[List[str]] = None,
     class_balance: str = "none",
     pos_weight: Optional[float] = None,

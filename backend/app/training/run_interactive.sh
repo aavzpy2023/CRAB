@@ -86,7 +86,7 @@ ask "Hyper-parameter search: candidates per model ('all' = full grid)" "all"; N_
 ask "min-f1 (widen a grid edge only if CV F1 is below this)" "0.95"; MIN_F1="$REPLY"
 ask_choice "Stratify by class?" "yes" "yes no"; STRAT="$REPLY"
 ask "Min sequences of EACH class for per-species precision/F1" "10"; MIN_SP="$REPLY"
-ask "Seed" "42"; SEED="$REPLY"
+ask "Seed" "2027"; SEED="$REPLY"
 ask "Threads (n-jobs)" "$DEFAULT_JOBS"; JOBS="$REPLY"
 ask "tmux session name" "crab_train"; SESSION="$REPLY"
 
