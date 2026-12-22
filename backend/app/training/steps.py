@@ -1,0 +1,146 @@
+"""Shared support for the numbered step scripts (``s01_...`` to ``s07_...``).
+
+The steps are what a reader follows; this module is only the plumbing they share, so it carries no
+step number of its own. Everything here is pure Python with no shell, no ``tmux`` and no POSIX-only
+call, because the same files are meant to run on Windows and to be shipped inside ``standalone.zip``
+for a reviewer to follow (user decision, 2026-12-22).
+
+A step never reimplements the training logic: it builds the argument list for
+``app.training.cli`` and calls it in this same process, so there is one implementation of every
+computation and the exact command is printed before it runs.
+"""
+import importlib
+import os
+import shutil
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import List, Optional, Sequence
+
+DATA = Path("app/training/datasets")
+RUNS = Path("app/training/runs")  # outside datasets/ so git tracks the results
+REQUIRED_PACKAGES = ("numpy", "pandas", "sklearn", "joblib", "xgboost", "Bio", "pydantic")
+INSTALL_HINT = "pip install numpy pandas scikit-learn joblib xgboost biopython pydantic"
+
+
+def require_backend_cwd() -> None:
+    """Every path here is relative to ``backend/``, and ``-m`` needs it on ``sys.path``."""
+    if not Path("app/training").is_dir():
+        raise SystemExit("Run this from backend/:  python -m app.training.<step>")
+
+
+def check_packages() -> None:
+    missing = [name for name in REQUIRED_PACKAGES if not importlib.util.find_spec(name)]
+    if missing:
+        raise SystemExit(f"Missing packages: {', '.join(missing)}\nInstall them with: {INSTALL_HINT}")
+
+
+def default_jobs() -> int:
+    """Leave two threads for the machine, and never return less than one."""
+    return max(1, (os.cpu_count() or 4) - 2)
+
+
+def stamp() -> str:
+    return datetime.now().strftime("%Y%m%d_%H%M")
+
+
+def banner(step: str, title: str) -> None:
+    print(f"\n=== {step}  {title}")
+    print(f"    python {sys.version.split()[0]} | {os.cpu_count() or '?'} threads available")
+
+
+def ask(question: str, default: str) -> str:
+    """Ask once; an empty answer, or no terminal at all, keeps the default."""
+    try:
+        answer = input(f"{question} [{default}]: ").strip()
+    except EOFError:
+        return default
+    return answer or default
+
+
+def ask_choice(question: str, default: str, options: Sequence[str]) -> str:
+    while True:
+        answer = ask(f"{question} ({'/'.join(options)})", default)
+        if answer in options:
+            return answer
+        print(f"  choose one of: {', '.join(options)}")
+
+
+def confirm(question: str, default: str = "yes") -> bool:
+    return ask_choice(question, default, ("yes", "no")) == "yes"
+
+
+def need_file(path: Path, hint: str = "") -> Path:
+    if not Path(path).is_file():
+        raise SystemExit(f"Missing file: {path}{(' — ' + hint) if hint else ''}")
+    return Path(path)
+
+
+def warn_if_huge(path: Path, limit_mb: int = 1000) -> None:
+    """``build-table`` holds one Python row per sequence, so a multi-GB FASTA can exhaust RAM."""
+    size_mb = Path(path).stat().st_size // 1048576
+    if size_mb > limit_mb:
+        print(f"WARNING: {path} is {size_mb} MB. The table is built in memory, one row per sequence.")
+        print("         Run s03_1_estimate_runtime first and check the free memory.")
+
+
+def finished_runs(pattern: str) -> List[Path]:
+    """Run folders matching ``pattern`` that reached the end, newest first.
+
+    ``run_config.json`` is written only once every model has finished, so its absence marks a run
+    that was interrupted; taking one of those as a starting point would silently use partial results.
+    """
+    found = [p for p in RUNS.glob(pattern) if (p / "run_config.json").is_file()]
+    return sorted(found, reverse=True)
+
+
+class _Tee:
+    """Write to the terminal and to the log at once, so a long run is watchable and recorded."""
+
+    def __init__(self, stream, handle):
+        self._stream, self._handle = stream, handle
+
+    def write(self, text):
+        self._stream.write(text)
+        self._handle.write(text)
+        self._handle.flush()
+        return len(text)
+
+    def flush(self):
+        self._stream.flush()
+        self._handle.flush()
+
+    def isatty(self):
+        return self._stream.isatty()
+
+
+def run_cli(argv: List[str], log: Optional[Path] = None, title: str = "") -> int:
+    """Print the command, then run ``app.training.cli`` with it in this process.
+
+    In-process on purpose: a subprocess would need the interpreter's path resolved differently on
+    each platform, and the exception of a failed run would be lost behind an exit code.
+    """
+    from app.training.cli import main as cli_main
+
+    printable = "python -m app.training.cli " + " ".join(str(a) for a in argv)
+    if title:
+        print(f"\n-- {title}")
+    print(f"   {printable}")
+    if log is None:
+        return cli_main([str(a) for a in argv])
+
+    log = Path(log)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(f"\n$ {printable}\n")
+        saved_out, saved_err = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = _Tee(saved_out, handle), _Tee(saved_err, handle)
+        try:
+            return cli_main([str(a) for a in argv])
+        finally:
+            sys.stdout, sys.stderr = saved_out, saved_err
+
+
+def tmux_available() -> bool:
+    """``--detach`` is a convenience where tmux exists; Windows runs in the foreground instead."""
+    return shutil.which("tmux") is not None

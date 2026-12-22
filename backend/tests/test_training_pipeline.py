@@ -426,3 +426,33 @@ def test_every_entry_point_declares_the_same_seed():
     training = Path(__file__).resolve().parents[1] / "app" / "training"
     assert f'SEED="${{SEED:-{DEFAULT_SEED}}}"' in (training / "run_experiment.sh").read_text()
     assert f'ask "Seed" "{DEFAULT_SEED}"' in (training / "run_interactive.sh").read_text()
+
+
+def test_a_declared_exclusion_keeps_its_assembly_out_and_rebuilds_a_table_without_it(tmp_path):
+    """An excluded assembly must not reach the table, and a table cached without that exclusion
+    must be rebuilt rather than reused: its rows are exactly the ones this run refuses to train on.
+
+    The label may be written with or without the ``_gca_<accession>`` tail, since a person copies it
+    from the paper, where the strain is named but the accession is not.
+    """
+    from app.training.dataset import GROUP_COLUMN, prepare_table
+
+    keep = synthetic_fasta(40, 1, seed=3, n_groups=4)
+    drop = (b">ENSB:x1|Genus_best7613_gca_000328745.ASM1v1.ncrna.fa\nACGTACGTACGTACGTACGT\n"
+            b">ENSB:x2|Genus_best7613_gca_000328745.ASM1v1.ncrna.fa\nTTTACGTACGTACGTACGTA\n")
+    fasta = {"coding_protein": synthetic_fasta(40, 0, seed=3, n_groups=4), "ncRNA": keep + drop}
+    path = tmp_path / "t.csv"
+
+    full, _ = prepare_table(path, fasta)
+    assert "Genus_best7613" in set(full[GROUP_COLUMN])
+
+    exclude = frozenset(["Genus_best7613"])
+    trimmed, status = prepare_table(path, fasta, exclude=exclude)
+    assert status == "rebuilt", "a table cached without the exclusion must not be reused"
+    assert "Genus_best7613" not in set(trimmed[GROUP_COLUMN])
+    assert len(trimmed) == len(full) - 2
+    assert trimmed.attrs["parse_stats"]["ncRNA"]["skipped_excluded"] == 2
+
+    again, status = prepare_table(path, fasta, exclude=exclude)
+    assert status == "loaded", "the same exclusion must reuse the table it built"
+    assert len(again) == len(trimmed)

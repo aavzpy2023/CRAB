@@ -1,0 +1,70 @@
+"""Step 5 — fit the three models with the parameters found in step 4 and compare them.
+
+This is where phase 1 produces its answer. Each model is fitted on the training split with its best
+parameters, its decision cutoff is taken from out-of-fold predictions on that same training split,
+and only then is it measured on the test split, once.
+
+The fit reuses the search's data and split exactly: the command refuses to start if the table or the
+settings differ from the ones the search ran on, so a comparison can never be made of models that
+saw different data.
+
+Output in ``runs/balanced_fit_<date>/``: ``results.csv`` with one row per model, the fitted models,
+and the per-species tables. Step 5.1 reads ``results.csv`` to name the winner.
+
+Run it from ``backend/``::
+
+    python -m app.training.s05_fit_compare --from runs/balanced_tune_20261222_1540
+    python -m app.training.s05_fit_compare            # takes the newest finished search
+"""
+import argparse
+from pathlib import Path
+
+from app.training.steps import (
+    RUNS, banner, check_packages, default_jobs, finished_runs, require_backend_cwd, run_cli, stamp,
+)
+
+STEP = "s05"
+
+
+def newest_search() -> Path:
+    """The most recent finished search, so the usual case needs no argument."""
+    searches = finished_runs("*_tune_*")
+    if not searches:
+        raise SystemExit("No finished search in runs/*_tune_*/: run step 4 first "
+                         "(python -m app.training.s04_tune)")
+    print("   finished searches, newest first:")
+    for path in searches[:5]:
+        print(f"     {path}")
+    return searches[0]
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--from", dest="source", type=Path, default=None,
+                        help="the search folder to fit from (default: the newest finished one)")
+    parser.add_argument("--n-jobs", type=int, default=None)
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    require_backend_cwd()
+    check_packages()
+    banner(STEP, "fit and compare the models from the search")
+
+    source = args.source or newest_search()
+    if not (source / "run_config.json").is_file():
+        raise SystemExit(f"Not a finished search: {source} (no run_config.json)")
+
+    # Name the fit after the experiment the search belongs to: balanced_tune_X -> balanced_fit_Y.
+    experiment = source.name.split("_tune_")[0]
+    out = args.out or RUNS / f"{experiment}_fit_{stamp()}"
+    jobs = args.n_jobs or default_jobs()
+
+    code = run_cli(["compare", "--from-tuning", source, "--out", out, "--n-jobs", jobs],
+                   log=Path(f"{out}.txt"), title=f"fit from {source}, log {out}.txt")
+    if code == 0:
+        print(f"\n   next: python -m app.training.s05_1_select_winner {out}")
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

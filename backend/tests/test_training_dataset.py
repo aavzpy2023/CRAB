@@ -170,7 +170,7 @@ def test_external_audit_separates_a_species_from_a_lookalike(tmp_path):
     second really happens: a training assembly can carry another organism's genes (BEST7613 holds
     the Synechocystis genome), so it is counted and named, not silently merged with the first.
     """
-    from app.training.check_external_set import audit, index_training
+    from app.training.s01_audit_external_set import audit, index_training
 
     own, shared, unique = "ATGAAACCCTTT", "ATGGGGCCCAAA", "ATGTTTTTTCCC"
     train_nc = tmp_path / "ncRNA.fasta"

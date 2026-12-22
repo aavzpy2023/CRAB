@@ -1,0 +1,7 @@
+{
+  "model": "app/training/runs/full_20261221_1613/models/xgboost.joblib",
+  "threshold": 0.49256157875061035,
+  "external_dir": "app/training/datasets/ncRNA_top1",
+  "species": 35,
+  "positive_class": "ncRNA"
+}

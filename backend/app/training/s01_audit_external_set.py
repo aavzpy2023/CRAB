@@ -1,8 +1,12 @@
-"""Audit of the external validation set: is it really disjoint from the training data?
+"""Step 1 — audit the external validation set: is it really disjoint from the training data?
+
+Section 6 of the paper compares CRAB with CPAT and CPC2 on species the model never saw. This step is
+what lets that sentence be written, and it runs BEFORE any training, because what it finds here is
+what step 2 then removes from the training data.
 
 Run from ``backend/``::
 
-    python -m app.training.check_external_set app/training/datasets/ncRNA_top1 \
+    python -m app.training.s01_audit_external_set app/training/datasets/ncRNA_top1 \
         --train-ncrna app/training/datasets/ncRNA.fasta \
         --train-coding app/training/datasets/cRNA_full.fasta
 

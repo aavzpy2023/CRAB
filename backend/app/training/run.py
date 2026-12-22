@@ -1,0 +1,92 @@
+"""The way in: ask what to do and run it. Start here.
+
+This is the only file anyone has to remember. Activate the environment, run it from ``backend/`` and
+answer the questions; it does not need arguments, a shell, ``tmux`` or Linux, so it behaves the same
+on Windows, macOS and Linux.
+
+    python -m app.training.run
+
+Everything it offers is also a step you can run on its own, and the menu prints the exact command
+each time, so after one pass through the menu you know how to run any piece of it directly:
+
+    s01  audit the external validation set against the training data
+    s02  declare what is excluded from training (and check what that removes)
+    s03  draw the balanced coding sample        (s03_1 estimates the run time)
+    s04  search the hyper-parameters
+    s05  fit the three models and compare them  (s05_1 names the winner)
+    s06  train the winner on the whole dataset
+    s07  score the external validation set with a trained model
+    s00  all of 2 to 6, in order, without asking
+
+The order matters and the menu follows it. What each step needs from the one before is stated in
+that step's own file, at the top.
+"""
+import importlib
+from typing import List, Tuple
+
+from app.training import DEFAULT_SEED
+from app.training.steps import ask, ask_choice, check_packages, confirm, default_jobs, require_backend_cwd
+
+#: (key shown in the menu, what it does, module to import)
+MENU: List[Tuple[str, str, str]] = [
+    ("1", "audit the external validation set against the training data", "s01_audit_external_set"),
+    ("2", "declare what is excluded from training", "s02_exclude_overlap"),
+    ("3", "draw the balanced coding sample", "s03_sample_balanced"),
+    ("3.1", "estimate how long training will take", "s03_1_estimate_runtime"),
+    ("4", "search the hyper-parameters", "s04_tune"),
+    ("5", "fit the three models and compare them", "s05_fit_compare"),
+    ("5.1", "name the winning algorithm", "s05_1_select_winner"),
+    ("6", "train the winner on the whole dataset (long)", "s06_train_full"),
+    ("7", "score the external validation set", "s07_validate_external"),
+    ("0", "run steps 2 to 6 in order", "s00_run_all"),
+]
+
+
+def ask_arguments(module: str) -> List[str]:
+    """Ask only what that step genuinely needs; everything else keeps its declared default."""
+    argv: List[str] = []
+    if module in ("s04_tune", "s06_train_full", "s05_fit_compare", "s00_run_all"):
+        argv += ["--n-jobs", ask("Threads to use", str(default_jobs()))]
+    if module in ("s04_tune", "s06_train_full", "s03_sample_balanced", "s00_run_all"):
+        argv += ["--seed", ask("Seed (the paper's is the default; changing it changes the data)",
+                               str(DEFAULT_SEED))]
+    if module == "s01_audit_external_set":
+        argv += [ask("Folder of the external set", "app/training/datasets/ncRNA_top1"),
+                 "--train-ncrna", ask("Training ncRNA FASTA", "app/training/datasets/ncRNA.fasta"),
+                 "--train-coding", ask("Training coding FASTA (the FULL one)",
+                                       "app/training/datasets/cRNA_full.fasta")]
+    if module == "s02_exclude_overlap" and confirm("Count what the exclusions remove? (reads the FASTA)", "no"):
+        argv += ["--check"]
+    if module == "s00_run_all":
+        argv += ["--until", ask_choice("Last step to run", "6", ("2", "3", "4", "5", "6"))]
+    if module == "s07_validate_external":
+        argv += ["--run", ask("Run folder of the trained model", "")]
+    return argv
+
+
+def main(argv=None) -> int:
+    require_backend_cwd()
+    check_packages()
+    print("\n=== CRAB training ===")
+    print("    Answer with the number of a step. Enter keeps the value in brackets.\n")
+    for key, label, module in MENU:
+        print(f"    {key:>3}  {label}")
+        print(f"         python -m app.training.{module}")
+
+    keys = [key for key, _, _ in MENU]
+    choice = ask_choice("\nWhich step?", "0", keys)
+    module = next(m for k, _, m in MENU if k == choice)
+
+    step_argv = ask_arguments(module)
+    printable = f"python -m app.training.{module} {' '.join(step_argv)}".strip()
+    print(f"\n    about to run:\n      {printable}")
+    if not confirm("Start now?"):
+        print("    Cancelled. The command above runs it directly whenever you want.")
+        return 0
+
+    step = importlib.import_module(f"app.training.{module}")
+    return step.main(step_argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

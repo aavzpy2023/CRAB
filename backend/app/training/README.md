@@ -48,11 +48,36 @@ flowchart TD
 
 From `backend/`, with `numpy pandas scikit-learn joblib xgboost biopython pydantic` installed and the FASTA files in `app/training/datasets/` (`ncRNA.fasta` and `cRNA_full.fasta`):
 
+**Start here, and nothing else is needed:**
+
 ```bash
-bash app/training/run_experiment.sh both --dry-run   # the paper's two phases, parameters fixed: balanced | full | both
-bash app/training/run_experiment.sh full --model xgboost   # phase 2 alone; default: winner of the newest balanced run
-python -m app.training.cli winner app/training/runs/balanced_<stamp>   # best model of a run, by train CV F1
-bash app/training/run_interactive.sh                 # asks all | tune | fit, then every parameter, to explore other settings
+python -m app.training.run          # asks what to do, step by step; works on Windows, macOS and Linux
+```
+
+Every step also runs on its own, in this order. The numbers are the flow: `s03_1` feeds step 3,
+`s05_1` feeds step 5.
+
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `python -m app.training.s01_audit_external_set DIR --train-ncrna F --train-coding F` | is the external validation set really disjoint from the training data |
+| 2 | `python -m app.training.s02_exclude_overlap --check` | declare the assemblies that must not train, and count what that removes |
+| 3 | `python -m app.training.s03_sample_balanced` | draw the 1:1 coding sample with the declared seed |
+| 3.1 | `python -m app.training.s03_1_estimate_runtime` | estimate how long training will take (rough) |
+| 4 | `python -m app.training.s04_tune` | search the hyper-parameters |
+| 5 | `python -m app.training.s05_fit_compare` | fit the three models and compare them |
+| 5.1 | `python -m app.training.s05_1_select_winner` | name the winner, by training CV F1 |
+| 6 | `python -m app.training.s06_train_full` | train the winner on the whole dataset (long) |
+| 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species |
+| 0 | `python -m app.training.s00_run_all [--until 5]` | steps 2 to 6 in order, stopping at the first failure |
+
+There is no shell script and no `tmux`: a long step holds the terminal and writes its log as it
+goes, which is the only behaviour that is the same on every operating system. On Windows, leave the
+window open for step 6; it takes hours. Step 4 alone, on the 31 MB published sample, runs on an
+ordinary laptop.
+
+The commands below are the layer underneath, for anything the steps do not cover:
+
+```bash
 python -m app.training.cli compare ... --tune-only --out runs/x_tune      # only the hyper-parameter search
 python -m app.training.cli compare --from-tuning runs/x_tune --out runs/x_fit   # fit + evaluate on the same data and split
 python -m app.training.cli estimate --table app/training/datasets/table.csv \

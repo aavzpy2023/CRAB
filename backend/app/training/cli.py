@@ -13,10 +13,11 @@ from app.training.dataset import (
 from app.training.models import MODEL_NAMES
 from app.training.estimate import count_fasta_records, estimate, measure_fit_times
 from app.training.pipeline import compare_models, load_tuning, select_winner
+from app.training.s02_exclude_overlap import read_list as read_exclusions
 
 # `compare` options that decide the table, the split and the CV: a --from-tuning run takes them
 # from the search, so it fits on exactly the rows that were tuned on.
-STAGE_ARGS = ("table", "coding_protein", "ncRNA", "neg_ratio", "sample_seed", "seed", "test_size",
+STAGE_ARGS = ("table", "coding_protein", "ncRNA", "neg_ratio", "sample_seed", "exclude_file", "seed", "test_size",
               "cv", "scoring", "stratify", "class_balance")
 
 
@@ -50,6 +51,10 @@ def main(argv=None) -> int:
                       help="weight the minority class for an imbalanced run: auto fixes the weight at "
                            "n_negative/n_positive, tune lets the CV choose between that and 1 (doubles "
                            "the grid). Default none; use it whenever --neg-ratio leaves the classes skewed")
+    comp.add_argument("--exclude-file", default=None,
+                      help="text file of Ensembl assembly labels that must not enter training, one "
+                           "per line, '#' for comments (see s02_exclude_overlap). A table cached "
+                           "without the same exclusions is rebuilt, never reused")
     comp.add_argument("--out", required=True)
     comp.add_argument("--models", nargs="+", default=None, choices=MODEL_NAMES,
                       help="default: all, or with --from-tuning the models that search tuned")
@@ -164,13 +169,23 @@ def main(argv=None) -> int:
             print("note: --neg-ratio only applies when building from FASTA; the table is used as is")
         if args.save_sample:
             parser.error("--save-sample needs the FASTA files and --neg-ratio")
-    table, status = prepare_table(args.table, fasta, provenance or None)
+    exclude = frozenset(read_exclusions(args.exclude_file)) if args.exclude_file else frozenset()
+    if exclude:
+        provenance["excluded_assemblies"] = {
+            "file": str(Path(args.exclude_file).resolve()),
+            "sha256": sha256_file(args.exclude_file),
+            "labels": sorted(exclude),
+        }
+        print(f"excluded from training: {', '.join(sorted(exclude))}")
+    table, status = prepare_table(args.table, fasta, provenance or None, exclude=exclude)
     summary = group_summary(table)
     print(f"table {status}: {summary}")
     for cls, st in (table.attrs.get("parse_stats") or {}).items():
         if st["skipped_invalid"] or st["skipped_short"]:
             print(f"{cls}: kept {st['kept']}, EXCLUDED {st['skipped_invalid']} with characters outside "
                   f"ACGTUN {st['offending_chars']} and {st['skipped_short']} shorter than 3 nt")
+        if st.get("skipped_excluded"):
+            print(f"{cls}: {st['skipped_excluded']} records dropped by --exclude-file")
     if summary["rows_with_group"] < summary["rows"]:
         print("WARNING: some rows have no group; the split will NOT be grouped by species")
     X, y, groups = split_xy(table)

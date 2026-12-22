@@ -67,7 +67,7 @@ def iter_clean_records(content: bytes, stats: Dict) -> Iterator[Tuple[str, str]]
 
 
 def new_parse_stats() -> Dict:
-    return {"kept": 0, "skipped_invalid": 0, "skipped_short": 0, "offending_chars": Counter()}
+    return {"kept": 0, "skipped_invalid": 0, "skipped_short": 0, "skipped_excluded": 0, "offending_chars": Counter()}
 
 
 def binomial(label: str) -> Optional[str]:
@@ -95,6 +95,29 @@ def binomial(label: str) -> Optional[str]:
     return "_".join(parts)
 
 
+def assembly_from_header(header: str) -> Optional[str]:
+    """Ensembl assembly label of a header (``ENSB:id|Genus_species_strain_gca_123.ASM1v1.ncrna.fa``).
+
+    One step finer than the species: the unit an exclusion names, because a single engineered strain
+    can carry another organism's genome while its species is kept in the data.
+    """
+    if "|" not in header:
+        return None
+    return header.split("|", 1)[1].split(".", 1)[0].strip() or None
+
+
+def is_excluded(assembly: Optional[str], exclude: frozenset) -> bool:
+    """True when a declared exclusion names this assembly.
+
+    An exclusion may be written as the full label (``Genus_strain_gca_000328745``) or as the strain
+    alone (``Genus_strain``), which is how a person writes it after reading the paper. Both match,
+    and nothing longer does: ``..._best7613`` never catches a ``..._best76130``.
+    """
+    if not assembly or not exclude:
+        return False
+    return assembly in exclude or any(assembly.startswith(f"{label}_gca") for label in exclude)
+
+
 def species_from_header(header: str) -> Optional[str]:
     """Species of an Ensembl Bacteria header (``ENSB:id|Genus_species_strain_gca_...``), or None."""
     match = _ENSEMBL_SPECIES.search(header)
@@ -104,10 +127,15 @@ def species_from_header(header: str) -> Optional[str]:
 def build_table(
     fasta_by_class: Mapping[str, bytes],
     group_fn: Optional[Callable[[str], Optional[str]]] = species_from_header,
+    exclude: frozenset = frozenset(),
 ) -> pd.DataFrame:
     """Builds the training table from one FASTA payload per class name.
 
     Sequences shorter than 3 nt are dropped (they would be an all-zero vector).
+
+    ``exclude`` holds Ensembl assembly labels that must not enter training at all; their records are
+    counted as ``skipped_excluded`` and dropped. It is how an assembly that overlaps the external
+    validation set is kept out without rewriting the source FASTA.
     """
     unknown = set(fasta_by_class) - set(CLASS_TO_LABEL)
     if unknown:
@@ -116,6 +144,9 @@ def build_table(
     stats = {cls: new_parse_stats() for cls in fasta_by_class}
     for class_name, content in fasta_by_class.items():
         for header, sequence in iter_clean_records(content, stats[class_name]):
+            if is_excluded(assembly_from_header(header), exclude):
+                stats[class_name]["skipped_excluded"] += 1
+                continue
             row = {ID_COLUMN: header}
             row.update(zip(FEATURE_COLUMNS, extract_3mers(sequence, FEATURE_COLUMNS)))
             row[LABEL_COLUMN] = CLASS_TO_LABEL[class_name]
@@ -123,6 +154,9 @@ def build_table(
                 row[GROUP_COLUMN] = group_fn(header)
             rows.append(row)
     for class_name, st in stats.items():
+        if st["skipped_excluded"]:
+            logger.warning("%s: %d records dropped by the declared exclusions %s",
+                           class_name, st["skipped_excluded"], sorted(exclude))
         if st["skipped_invalid"] or st["skipped_short"]:
             logger.warning(
                 "%s: kept %d, skipped %d with characters outside ACGTUN %s and %d shorter than %d nt",
@@ -221,8 +255,8 @@ def group_summary(table: pd.DataFrame) -> Dict[str, int]:
 GROUPING = "binomial-v1"
 
 
-def _fingerprint(fasta_by_class: Mapping[str, bytes]) -> Dict[str, str]:
-    return {"grouping": GROUPING,
+def _fingerprint(fasta_by_class: Mapping[str, bytes], exclude: frozenset = frozenset()) -> Dict[str, str]:
+    return {"grouping": GROUPING, "excluded": ",".join(sorted(exclude)),
             **{name: hashlib.sha256(content).hexdigest() for name, content in sorted(fasta_by_class.items())}}
 
 
@@ -255,6 +289,7 @@ def prepare_table(
     table_path: Optional[str | Path] = None,
     fasta_by_class: Optional[Mapping[str, bytes]] = None,
     provenance: Optional[Dict] = None,
+    exclude: frozenset = frozenset(),
 ) -> Tuple[pd.DataFrame, str]:
     """Returns ``(table, status)``; status is ``loaded``, ``built`` or ``rebuilt``.
 
@@ -265,6 +300,9 @@ def prepare_table(
 
     ``provenance`` describes where the FASTA came from (and how a subsample was drawn).
     It is stored beside the table and restored on reuse, so it reaches every run's config.
+
+    ``exclude`` is part of the table's identity: a table cached without the same exclusions is
+    rebuilt, never reused, since it would hold rows this run has declared it must not train on.
     """
     if table_path is None and fasta_by_class is None:
         raise ValueError("Provide a table or the FASTA files (one per class)")
@@ -276,13 +314,13 @@ def prepare_table(
     if fasta_by_class.keys() != CLASS_TO_LABEL.keys():
         raise ValueError(f"Both classes are required: {sorted(CLASS_TO_LABEL)}")
     if table_path is None:
-        table = build_table(fasta_by_class)
+        table = build_table(fasta_by_class, exclude=exclude)
         if provenance:
             table.attrs["provenance"] = provenance
         return table, "built"
     path = Path(table_path)
     meta_path = path.with_name(path.name + ".meta.json")
-    fingerprint = _fingerprint(fasta_by_class)
+    fingerprint = _fingerprint(fasta_by_class, exclude)
     status = "built"
     if path.exists():
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else None
@@ -291,7 +329,7 @@ def prepare_table(
             return _load_cached(path, meta), "loaded"
         status = "rebuilt"
         logger.warning("%s does not match the given FASTA files; rebuilding it", path)
-    table = build_table(fasta_by_class)
+    table = build_table(fasta_by_class, exclude=exclude)
     if provenance:
         table.attrs["provenance"] = provenance
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,89 @@
+"""Step 0 — run the whole protocol of the paper, in order, without asking anything.
+
+This is the one command that reproduces the experiment end to end:
+
+    2. declare what is excluded from training   (s02_exclude_overlap)
+    3. draw the balanced coding sample           (s03_sample_balanced)
+    4. search the hyper-parameters               (s04_tune)
+    5. fit the three models and compare them     (s05_fit_compare)
+    6. train the winner on the whole dataset     (s06_train_full)
+
+Step 1, the audit of the external set, is deliberately not here: it is what decides the content of
+step 2, so a person reads its report and then edits the exclusions. Step 7 is not here either, since
+it needs a model and belongs after the training.
+
+Each step stops the chain if it fails, so step 6 can never start from a step 5 that did not finish.
+Phase 2 is long: on a laptop, hours. Use ``--until 5`` to stop after the model comparison, which is
+what phase 1 of the paper needs, and leave phase 2 for a machine that can take it.
+
+Run it from ``backend/``::
+
+    python -m app.training.s00_run_all
+    python -m app.training.s00_run_all --until 5      # stop before the full-data training
+    python -m app.training.s00_run_all --dry-run
+"""
+import argparse
+
+from app.training import DEFAULT_SEED
+from app.training.steps import banner, check_packages, default_jobs, require_backend_cwd
+
+STEP = "s00"
+
+#: (number, label, module) in the order they must run.
+CHAIN = (
+    ("2", "declare the exclusions", "s02_exclude_overlap"),
+    ("3", "draw the balanced sample", "s03_sample_balanced"),
+    ("4", "search the hyper-parameters", "s04_tune"),
+    ("5", "fit and compare the models", "s05_fit_compare"),
+    ("6", "train the winner on everything", "s06_train_full"),
+)
+
+
+def step_argv(module: str, seed: int, jobs: int) -> list:
+    """The arguments each step takes; the steps that only read data take none."""
+    if module in ("s04_tune", "s06_train_full"):
+        return ["--seed", str(seed), "--n-jobs", str(jobs)]
+    if module == "s03_sample_balanced":
+        return ["--seed", str(seed)]
+    if module == "s05_fit_compare":
+        return ["--n-jobs", str(jobs)]
+    return []
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--until", default="6", choices=[n for n, _, _ in CHAIN],
+                        help="last step to run (default: 6, the whole protocol)")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--n-jobs", type=int, default=None)
+    parser.add_argument("--dry-run", action="store_true", help="print the chain and start nothing")
+    args = parser.parse_args(argv)
+
+    require_backend_cwd()
+    check_packages()
+    banner(STEP, "the paper's protocol, end to end")
+
+    jobs = args.n_jobs or default_jobs()
+    planned = [row for row in CHAIN if row[0] <= args.until]
+    print(f"   seed {args.seed} | {jobs} threads")
+    for number, label, module in planned:
+        print(f"     {number}. {label}  (python -m app.training.{module})")
+    if args.dry_run:
+        print("\n   (dry run: nothing started)")
+        return 0
+
+    import importlib
+
+    for number, label, module in planned:
+        step = importlib.import_module(f"app.training.{module}")
+        code = step.main(step_argv(module, args.seed, jobs))
+        if code != 0:
+            print(f"\n   STOPPED at step {number} ({label}): it returned {code}. "
+                  f"Nothing after it was run.")
+            return code
+    print("\n   the whole chain finished. Results in app/training/runs/")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
