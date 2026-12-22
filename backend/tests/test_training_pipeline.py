@@ -178,6 +178,25 @@ def test_prepare_table_builds_loads_and_rebuilds_a_stale_cache(tmp_path):
         prepare_table()
 
 
+def test_a_table_cached_under_another_grouping_is_rebuilt(tmp_path):
+    """A table whose group column means something else must not be reused: the split assumes
+    the current meaning, and the old one put strains of a species on both sides."""
+    import json
+    from app.training.dataset import prepare_table
+
+    fasta = _fasta_payload()
+    path = tmp_path / "t.csv"
+    prepare_table(path, fasta)
+    meta_path = path.with_name(path.name + ".meta.json")
+    meta = json.loads(meta_path.read_text())
+    assert meta["grouping"] == "binomial-v1"
+
+    meta.pop("grouping")  # as every table built before the grouping was fixed
+    meta_path.write_text(json.dumps(meta))
+    _, status = prepare_table(path, fasta)
+    assert status == "rebuilt"
+
+
 def test_cli_compare_builds_table_from_fasta(tmp_path, capsys):
     (tmp_path / "coding.fa").write_bytes(synthetic_fasta(40, 0))
     (tmp_path / "ncrna.fa").write_bytes(synthetic_fasta(40, 1))

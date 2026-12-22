@@ -69,10 +69,35 @@ def new_parse_stats() -> Dict:
     return {"kept": 0, "skipped_invalid": 0, "skipped_short": 0, "offending_chars": Counter()}
 
 
+def binomial(label: str) -> Optional[str]:
+    """``Genus_species`` of an Ensembl assembly label, the unit the split must group by.
+
+    The label names an assembly, not a species (``Escherichia_coli_str_k_12_substr_mg1655``,
+    ``Bacillus_subtilis_subsp_natto_best195``), so grouping by it puts strains of one species on
+    both sides of the split: near-identical genomes, and leakage. Only the first two tokens are
+    kept, which is deliberately conservative:
+
+    - ``Genus_sp_<isolate>`` collapses into one ``Genus_sp`` group. Two unidentified isolates of
+      a genus cannot be shown to be different species, so they are not allowed to be split.
+    - A reclassified genus reaches us bracketed and lowercased (``[Bacillus] caldolyticus`` ->
+      ``_bacillus_caldolyticus``); the case is normalised so it joins the plain name's group.
+    - ``Candidatus`` is a status prefix, so for it the genus is the second token.
+    """
+    tokens = [t for t in label.split("_") if t]
+    if not tokens:
+        return None
+    lead = 1 if tokens[0].lower() == "candidatus" else 0
+    parts = [t.lower() for t in tokens[: lead + 2]]
+    parts[lead] = parts[lead].capitalize()
+    if lead:
+        parts[0] = "Candidatus"
+    return "_".join(parts)
+
+
 def species_from_header(header: str) -> Optional[str]:
-    """Species of an Ensembl Bacteria header (``ENSB:id|Species_gca_...``), or None."""
+    """Species of an Ensembl Bacteria header (``ENSB:id|Genus_species_strain_gca_...``), or None."""
     match = _ENSEMBL_SPECIES.search(header)
-    return match.group(1) if match else None
+    return binomial(match.group(1)) if match else None
 
 
 def build_table(
@@ -190,8 +215,14 @@ def group_summary(table: pd.DataFrame) -> Dict[str, int]:
     }
 
 
+# Bumped whenever the group column's meaning changes, so a table cached under the old meaning is
+# rebuilt instead of silently reused: its groups would no longer match what the split assumes.
+GROUPING = "binomial-v1"
+
+
 def _fingerprint(fasta_by_class: Mapping[str, bytes]) -> Dict[str, str]:
-    return {name: hashlib.sha256(content).hexdigest() for name, content in sorted(fasta_by_class.items())}
+    return {"grouping": GROUPING,
+            **{name: hashlib.sha256(content).hexdigest() for name, content in sorted(fasta_by_class.items())}}
 
 
 def sha256_file(path: str | Path) -> str:

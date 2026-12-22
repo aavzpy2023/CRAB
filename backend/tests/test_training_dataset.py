@@ -3,7 +3,7 @@ import pytest
 
 from app.training.dataset import (
     FEATURE_COLUMNS, GROUP_COLUMN, LABEL_COLUMN, build_table, load_table, save_table,
-    species_from_header, split_xy, train_test_indices, validate_table,
+    binomial, species_from_header, split_xy, train_test_indices, validate_table,
 )
 from app.utils.feature_extraction import KMER_KEYS, extract_3mers
 from tests.training_helpers import synthetic_fasta, synthetic_table
@@ -18,6 +18,21 @@ def test_species_from_ensembl_header():
     header = "ENSB:sLB8W5oNbjal3Qx|Acinetobacter_baumannii_gca_900495945.24276_2_285.ncrna.fa_strain1.fa"
     assert species_from_header(header) == "Acinetobacter_baumannii"
     assert species_from_header("plain_header") is None
+
+
+def test_grouping_is_the_species_not_the_assembly():
+    """Strains of one species must land in a single group, or the split leaks near-identical genomes."""
+    strains = ["Escherichia_coli_str_k_12_substr_mg1655", "Escherichia_coli_o157_h7_str_sakai",
+               "Escherichia_coli"]
+    assert {binomial(s) for s in strains} == {"Escherichia_coli"}
+    # A reclassified genus arrives bracketed and lowercased; it joins the plain name's group.
+    assert binomial("_bacillus_thuringiensis_serovar_konkukian") == binomial("Bacillus_thuringiensis_hd_771")
+    # Unidentified isolates of a genus are pooled: they cannot be shown to be different species.
+    assert binomial("Pseudomonas_sp_v5_8f") == binomial("Pseudomonas_sp_yf23") == "Pseudomonas_sp"
+    # Candidatus is a status prefix, so the genus is the second token.
+    assert binomial("Candidatus_Nitrosocosmicus_sp_abc") == "Candidatus_Nitrosocosmicus_sp"
+    assert binomial("Mycobacteroides") == "Mycobacteroides"
+    assert binomial("") is None
 
 
 def test_build_table_matches_inference_features_and_labels():
