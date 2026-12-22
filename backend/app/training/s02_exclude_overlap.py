@@ -12,7 +12,8 @@ What is removed, and what deliberately is not:
   *Synechocystis* set are byte-identical to training sequences filed under a *Bacillus* name. No
   rule based on species names can see this; only step 1's content comparison finds it.
 * **The 13 species the co-author marks as seen during training stay in.** They are not an oversight:
-  section 6 compares, on purpose, how the model does on species it saw against species it never saw,
+  the External Validation section compares, on purpose, how the model does on species it saw against
+  species it never saw,
   and removing them would destroy that comparison.
 * A handful of external ncRNA are identical to a training ncRNA **of another genus**. Those are
   conserved sequences such as tRNA, they are not the same organism, and they are left alone; step 1
@@ -51,7 +52,7 @@ def write_list(path: Path = EXCLUSIONS_FILE) -> Path:
     """Write the declared exclusions as a commented text file, one label per line."""
     lines = [
         "# Assemblies excluded from the TRAINING data, so that the external validation set of",
-        "# section 6 stays untouched. One label per line; '#' starts a comment.",
+        "# the External Validation section stays untouched. One label per line; '#' starts a comment.",
         "# Written by app/training/s02_exclude_overlap.py — edit that file, not this one.",
         "",
     ]

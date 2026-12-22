@@ -1,6 +1,7 @@
 """Step 7 — score the external validation set with a trained model, species by species.
 
-This is what produces CRAB's column of section 6: for each species of the external set, the model's
+This is what produces CRAB's column in the paper's External Validation section (named, not numbered:
+its number in the manuscript may move). For each species of the external set it gives the model's
 F1 and MCC on that species' own sequences, at the model's own declared cutoff. The positive class is
 ncRNA. CPAT's and CPC2's columns are not recomputed here; they come from those tools and are carried
 over unchanged.

@@ -164,7 +164,7 @@ def test_parse_stats_reach_the_saved_table_metadata(tmp_path):
 
 
 def test_external_audit_separates_a_species_from_a_lookalike(tmp_path):
-    """The section 6 audit must tell a species' own sequence from another species' identical one.
+    """The External Validation audit must tell a species' own sequence from another species' identical one.
 
     Both are byte-identical matches; only the first is leakage of the kind the split prevents. The
     second really happens: a training assembly can carry another organism's genes (BEST7613 holds

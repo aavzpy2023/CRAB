@@ -1,6 +1,7 @@
 """Step 1 — audit the external validation set: is it really disjoint from the training data?
 
-Section 6 of the paper compares CRAB with CPAT and CPC2 on species the model never saw. This step is
+The paper's External Validation section compares CRAB with CPAT and CPC2 on species the model never
+saw (named, not numbered: its number in the manuscript may move). This step is
 what lets that sentence be written, and it runs BEFORE any training, because what it finds here is
 what step 2 then removes from the training data.
 
@@ -10,7 +11,7 @@ Run from ``backend/``::
         --train-ncrna app/training/datasets/ncRNA.fasta \
         --train-coding app/training/datasets/cRNA_full.fasta
 
-It answers the three questions a reviewer asks of section 6, at the level each one lives on:
+It answers the three questions a reviewer asks of that section, at the level each one lives on:
 
 1. *Species.* Does any external species appear in the training headers? Compared as the binomial
    ``Genus_species`` (``dataset.binomial``), the unit the split groups by, so a strain name never
