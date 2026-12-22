@@ -161,3 +161,37 @@ def test_parse_stats_reach_the_saved_table_metadata(tmp_path):
     # a rebuild must still be recognised as cached despite the extra key
     _, status = prepare_table(out, fasta)
     assert status == "loaded"
+
+
+def test_external_audit_separates_a_species_from_a_lookalike(tmp_path):
+    """The section 6 audit must tell a species' own sequence from another species' identical one.
+
+    Both are byte-identical matches; only the first is leakage of the kind the split prevents. The
+    second really happens: a training assembly can carry another organism's genes (BEST7613 holds
+    the Synechocystis genome), so it is counted and named, not silently merged with the first.
+    """
+    from app.training.check_external_set import audit, index_training
+
+    own, shared, unique = "ATGAAACCCTTT", "ATGGGGCCCAAA", "ATGTTTTTTCCC"
+    train_nc = tmp_path / "ncRNA.fasta"
+    train_nc.write_text(
+        f">ENSB:aaa|Genus_alpha_str_1_gca_000001.ASM1v1.ncrna.fa\n{own}\n"
+        f">ENSB:bbb|Genus_beta_str_9_gca_000009.ASM9v1.ncrna.fa\n{shared}\n")
+    train_cds = tmp_path / "cRNA.fasta"
+    train_cds.write_text(f">ENSB:ccc|Genus_beta_str_9_gca_000009.ASM9v1.cds.all.fa\n{unique}\n")
+
+    external = tmp_path / "ext"
+    (external / "CDS").mkdir(parents=True)
+    (external / "Genus_alpha_str_1_gca_000001.ASM1v1.ncrna.fa_strain1.fa").write_text(
+        f">one\n{own}\n>two\n{shared}\n>three\nACGTACGTACGT\n")
+    (external / "CDS" / "Genus_gamma_str_3_gca_000003.ASM3v1.cds.all.fa").write_text(f">four\n{unique}\n")
+
+    origin, species, sources = index_training(train_nc, train_cds)
+    table = audit(external, origin, species, sources).set_index("species")
+
+    alpha = table.loc["Genus_alpha"]
+    assert alpha.same_species_copies == 1 and alpha.other_species_copies == 1
+    assert alpha.donors == "Genus_beta" and bool(alpha.species_in_training)
+    gamma = table.loc["Genus_gamma"]
+    assert gamma.same_species_copies == 0 and gamma.other_species_copies == 1
+    assert not gamma.species_in_training and not gamma.assembly_in_training
