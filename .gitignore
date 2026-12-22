@@ -237,3 +237,6 @@ backend/app/training/datasets/*
 
 # LibreOffice/OpenOffice lock files, created when a results CSV is opened in a viewer
 .~lock.*#
+
+# Our own review and audit work: written for us, not part of the published project
+peer_review_myself/
