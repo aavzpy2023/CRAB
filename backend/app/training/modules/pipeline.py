@@ -146,7 +146,8 @@ def compare_models(
             result = tune(spec, X_train, y_train, g_train, cv, scoring, n_iter, seed, n_jobs, min_f1, stratify)
         if tune_only:
             rows.append({"model": name, "best_params": result.best_params, f"cv_{scoring}": result.best_score,
-                         "grid_edges": result.edge_params, "grid_extended": result.extended})
+                         "grid_edges": result.edge_params, "grid_edges_after": result.edge_params_after,
+                         "grid_extended": result.extended})
             tuning[name] = result
             if output_dir is not None:
                 _save_tuning(output_dir, name, result, rows)
@@ -165,7 +166,8 @@ def compare_models(
             "threshold": threshold, "threshold_youden": cutoffs["youden"], "default_threshold": default_threshold(model), **metrics,
             **{f"{k}_default": at_default[k] for k in ("precision", "recall", "f1")},
             **{f"{k}_youden": at_youden[k] for k in ("precision", "recall", "f1")},
-            "grid_edges": result.edge_params, "grid_extended": result.extended,
+            "grid_edges": result.edge_params, "grid_edges_after": result.edge_params_after,
+            "grid_extended": result.extended,
         })
         add_per_species(name, model, threshold)
         models[name], tuning[name] = model, result

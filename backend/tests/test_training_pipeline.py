@@ -433,3 +433,88 @@ def test_every_entry_point_declares_the_same_seed():
         assert exit_info.value.code == 0, module
         assert "default=DEFAULT_SEED" in inspect.getsource(step), \
             f"{module} spells its own seed instead of taking DEFAULT_SEED"
+
+
+def test_a_declared_exclusion_keeps_its_assembly_out_and_rebuilds_a_table_without_it(tmp_path):
+    """An excluded assembly must not reach the table, and a table cached without that exclusion
+    must be rebuilt rather than reused: its rows are exactly the ones this run refuses to train on.
+
+    The label may be written with or without the ``_gca_<accession>`` tail, since a person copies it
+    from the paper, where the strain is named but the accession is not.
+    """
+    from app.training.modules.dataset import prepare_table
+
+    keep = synthetic_fasta(40, 1, seed=3, n_groups=4)
+    drop = (b">ENSB:x1|Genus_best7613_gca_000328745.ASM1v1.ncrna.fa\nACGTACGTACGTACGTACGT\n"
+            b">ENSB:x2|Genus_best7613_gca_000328745.ASM1v1.ncrna.fa\nTTTACGTACGTACGTACGTA\n")
+    fasta = {"coding_protein": synthetic_fasta(40, 0, seed=3, n_groups=4), "ncRNA": keep + drop}
+    path = tmp_path / "t.csv"
+
+    full, _ = prepare_table(path, fasta)
+    assert "Genus_best7613" in set(full[GROUP_COLUMN])
+
+    exclude = frozenset(["Genus_best7613"])
+    trimmed, status = prepare_table(path, fasta, exclude=exclude)
+    assert status == "rebuilt", "a table cached without the exclusion must not be reused"
+    assert "Genus_best7613" not in set(trimmed[GROUP_COLUMN])
+    assert len(trimmed) == len(full) - 2
+    assert trimmed.attrs["parse_stats"]["ncRNA"]["skipped_excluded"] == 2
+
+    again, status = prepare_table(path, fasta, exclude=exclude)
+    assert status == "loaded", "the same exclusion must reuse the table it built"
+    assert len(again) == len(trimmed)
+
+
+@pytest.mark.xfail(strict=True, reason="audit r2 V1: prepare_table ignores `exclude` on the table-only "
+                                       "path while the CLI announces it; fix plan r2 section 9")
+def test_an_exclusion_is_not_announced_unless_it_is_applied(tmp_path, capsys):
+    """A run given only a cached table cannot honour an exclusion, so it must not claim to.
+
+    The step scripts always pass both FASTA, which does rebuild the table, so this is the path a
+    reader takes when they reproduce from the published table CSV instead of the FASTA.
+    """
+    from app.training.modules.dataset import prepare_table
+
+    fasta = {"coding_protein": synthetic_fasta(40, 0, seed=3, n_groups=4),
+             "ncRNA": synthetic_fasta(40, 1, seed=3, n_groups=4)
+             + b">ENSB:x1|Genus_best7613_gca_000328745.ASM1v1.ncrna.fa\nACGTACGTACGTACGTACGT\n"}
+    path = tmp_path / "t.csv"
+    prepare_table(path, fasta)  # cached WITHOUT the exclusion
+    (tmp_path / "ex.txt").write_text("Genus_best7613\n", encoding="utf-8")
+
+    main(["compare", "--table", str(path), "--exclude-file", str(tmp_path / "ex.txt"),
+          "--out", str(tmp_path / "run"), "--models", "xgboost", "--cv", "2", "--n-jobs", "1"])
+    config = json.loads((tmp_path / "run" / "run_config.json").read_text())
+    announced = "excluded from training" in capsys.readouterr().out
+    applied = ((config.get("parse_stats") or {}).get("ncRNA") or {}).get("skipped_excluded")
+    assert not announced or applied, "the run announced an exclusion that its own table never had"
+
+
+def test_a_balanced_draw_stays_balanced_when_an_assembly_is_excluded(tmp_path):
+    """The point of a 1:1 set: both classes must end with the same count, exclusions included.
+
+    The exclusion used to be applied after the draw, which took its own records out of each class
+    independently: the ncRNA lost a fixed 24 and the coding class lost whatever the draw happened to
+    pick up, so the "balanced" table came out 30,172 against ~30,167.
+    """
+    from app.training.modules.dataset import LABEL_COLUMN
+
+    banned = b"".join(
+        b">ENSB:bad%d|Genus_best7613_gca_000328745.ASM1v1.%s.fa\nACGTACGTACGTACGTACGT\n" % (i, kind)
+        for kind in (b"ncrna", b"cds.all") for i in range(6)
+    )
+    ncrna = tmp_path / "ncrna.fa"
+    coding = tmp_path / "coding.fa"
+    ncrna.write_bytes(synthetic_fasta(30, 1, seed=6, n_groups=5) + banned)
+    coding.write_bytes(synthetic_fasta(300, 0, seed=7, n_groups=5) + banned)
+    exclusions = tmp_path / "ex.txt"
+    exclusions.write_text("Genus_best7613\n", encoding="utf-8")
+
+    main(["compare", "--coding_protein", str(coding), "--ncRNA", str(ncrna),
+          "--table", str(tmp_path / "t.csv"), "--neg-ratio", "1", "--exclude-file", str(exclusions),
+          "--out", str(tmp_path / "run"), "--models", "xgboost", "--cv", "2", "--n-jobs", "1"])
+
+    table = pd.read_csv(tmp_path / "t.csv")
+    counts = table[LABEL_COLUMN].value_counts().to_dict()
+    assert counts[0] == counts[1] == 30, f"a 1:1 draw came out {counts}"
+    assert not table["seq_id"].str.contains("best7613").any()

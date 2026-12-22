@@ -23,9 +23,10 @@ It answers the three questions a reviewer asks of that section, at the level eac
    the training copy belongs to the same species or to another one. Identity across species is
    normal for conserved ncRNA and is not leakage of the species kind, but it has to be counted,
    because an engineered genome can carry another organism's genes under its own name: the training
-   assembly ``Bacillus_subtilis_best7613`` holds the *Synechocystis* sp. PCC 6803 genome, so 21
-   *Synechocystis* CDS are in the training data under a *Bacillus* label. No naming rule can catch
-   that; only this comparison can.
+   assembly ``Bacillus_subtilis_best7613`` holds the *Synechocystis* sp. PCC 6803 genome, so 2,449 of
+   the 3,564 external *Synechocystis* CDS are in the training data under a *Bacillus* label. No naming
+   rule can catch that; only this comparison can, and only against the complete coding FASTA: on the
+   balanced subsample the same overlap measures 21.
 
 Sequences are matched on content, upper-cased and with U folded to T, never on identifiers: the
 co-author's ids are opaque 15-char tokens, and the same sequence can carry two different ones.

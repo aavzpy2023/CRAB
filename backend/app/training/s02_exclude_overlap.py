@@ -8,9 +8,13 @@ taken out of training, and what remains is the training set from there on (user 
 What is removed, and what deliberately is not:
 
 * ``Bacillus_subtilis_best7613`` **is removed.** BEST7613 is an engineered *B. subtilis* strain that
-  carries the whole genome of *Synechocystis* sp. PCC 6803, so 21 coding sequences of the external
-  *Synechocystis* set are byte-identical to training sequences filed under a *Bacillus* name. No
-  rule based on species names can see this; only step 1's content comparison finds it.
+  carries the whole genome of *Synechocystis* sp. PCC 6803, so 2,449 of the 3,564 coding sequences of
+  the external *Synechocystis* set (69 %) are byte-identical to training sequences filed under a
+  *Bacillus* name, and every one of them comes from this single assembly. No rule based on species
+  names can see this; only step 1's content comparison finds it, and only against the complete coding
+  FASTA: the balanced 30,196-CDS subsample showed the same overlap as 21 sequences, because a
+  subsample divides contamination by the sampling fraction. The evidence is in
+  ``runs/external_audit_20261222/full_cds_matches.txt``.
 * **The 13 species the co-author marks as seen during training stay in.** They are not an oversight:
   the External Validation section compares, on purpose, how the model does on species it saw against
   species it never saw,
@@ -42,8 +46,10 @@ EXCLUSIONS_FILE = DATA / "excluded_assemblies.txt"
 #: first dot, exactly as the training headers carry it after the ``|``.
 EXCLUDED: Dict[str, str] = {
     "Bacillus_subtilis_best7613": (
-        "engineered strain carrying the complete Synechocystis sp. PCC 6803 genome; 21 of its coding "
-        "sequences are identical to the external Synechocystis validation set"
+        "engineered strain carrying the complete Synechocystis sp. PCC 6803 genome; 2449 of the 3564 "
+        "coding sequences of the external Synechocystis validation set (69%) are identical to coding "
+        "sequences of this assembly (measured against the complete coding FASTA; see "
+        "runs/external_audit_20261222/full_cds_matches.txt)"
     ),
 }
 

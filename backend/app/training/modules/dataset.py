@@ -393,11 +393,34 @@ def fold_class_counts(y, groups, cv, seed, stratify):
     return rows
 
 
-def sample_fasta_records(path: str | Path, k: int, seed: int = DEFAULT_SEED) -> bytes:
+def count_records(path: str | Path, exclude: frozenset = frozenset()) -> int:
+    """Records of a FASTA, read line by line because the file can be gigabytes.
+
+    With ``exclude`` the declared assemblies are not counted, which is what makes a 1:1 draw come
+    out 1:1: the count that sets ``k`` has to be the count that survives ``build_table``.
+    """
+    total = 0
+    with open(path, "r", errors="replace") as handle:
+        for line in handle:
+            if not line.startswith(">"):
+                continue
+            if exclude and is_excluded(assembly_from_header(line[1:].strip()), exclude):
+                continue
+            total += 1
+    return total
+
+
+def sample_fasta_records(path: str | Path, k: int, seed: int = DEFAULT_SEED,
+                         exclude: frozenset = frozenset()) -> bytes:
     """Uniform random sample of ``k`` records of a FASTA, read in one streaming pass.
 
     Reservoir sampling: memory is proportional to ``k``, not to the file, so a multi-GB
     FASTA is fine. The same ``seed`` gives the same sample. ``k`` >= records returns all.
+
+    A record of an ``exclude``d assembly can never be drawn: it is skipped here rather than dropped
+    later by ``build_table``, so the sample holds exactly ``k`` usable records. Dropping it later
+    instead would shrink one class of a balanced draw by a seed-dependent amount, since the other
+    class loses its own excluded records independently.
     """
     rng = random.Random(seed)
     reservoir: list = []
@@ -405,10 +428,14 @@ def sample_fasta_records(path: str | Path, k: int, seed: int = DEFAULT_SEED) -> 
     seen = 0
 
     def flush():
-        nonlocal seen
+        nonlocal seen, current
         if not current:
             return
+        header = current[0][1:].decode("utf-8", "replace").strip()
         record = b"".join(current)
+        current = []
+        if exclude and is_excluded(assembly_from_header(header), exclude):
+            return
         if len(reservoir) < k:
             reservoir.append(record)
         else:

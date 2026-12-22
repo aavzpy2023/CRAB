@@ -7,8 +7,8 @@ import pandas as pd
 
 from app.training import DEFAULT_SEED
 from app.training.modules.dataset import (
-    CLASS_TO_LABEL, build_table, group_summary, prepare_table, read_exclusions, sample_fasta_records, save_table,
-    sha256_file, split_xy,
+    CLASS_TO_LABEL, build_table, count_records, group_summary, prepare_table, read_exclusions,
+    sample_fasta_records, save_table, sha256_file, split_xy,
 )
 from app.training.modules.models import MODEL_NAMES
 from app.training.modules.estimate import count_fasta_records, estimate, measure_fit_times
@@ -138,21 +138,30 @@ def main(argv=None) -> int:
         parser.error("give both --coding_protein and --ncRNA, or neither")
     if not args.table and not all(fasta_args.values()):
         parser.error("give --table, or both FASTA files")
+    exclude = frozenset(read_exclusions(args.exclude_file)) if args.exclude_file else frozenset()
     fasta, provenance = None, {}
+    if exclude:
+        provenance["excluded_assemblies"] = {
+            "file": str(Path(args.exclude_file).resolve()),
+            "sha256": sha256_file(args.exclude_file),
+            "labels": sorted(exclude),
+        }
+        print(f"excluded from training: {', '.join(sorted(exclude))}")
     if all(fasta_args.values()):
         fasta = {cls: Path(p).read_bytes() for cls, p in fasta_args.items() if cls != "coding_protein"}
         source = Path(fasta_args["coding_protein"])
         if args.neg_ratio is None:
             fasta["coding_protein"] = source.read_bytes()
         else:
-            k = round(args.neg_ratio * count_fasta_records(fasta_args["ncRNA"]))
+            k = round(args.neg_ratio * count_records(fasta_args["ncRNA"], exclude))
             sample_seed = args.seed if args.sample_seed is None else args.sample_seed
-            fasta["coding_protein"] = sample_fasta_records(source, k, sample_seed)
+            fasta["coding_protein"] = sample_fasta_records(source, k, sample_seed, exclude)
             provenance["subsample"] = {
                 "class": "coding_protein",
                 "sampler": "app.training.modules.dataset.sample_fasta_records (reservoir, random.Random)",
                 "seed": sample_seed, "k": k, "neg_ratio": args.neg_ratio,
                 "source": str(source.resolve()), "source_sha256": sha256_file(source),
+                "excluded_before_sampling": sorted(exclude),
             }
             print(f"coding_protein: sampled {k} sequences ({args.neg_ratio:g} per ncRNA), seed {sample_seed}")
             if args.save_sample:
@@ -168,14 +177,6 @@ def main(argv=None) -> int:
             print("note: --neg-ratio only applies when building from FASTA; the table is used as is")
         if args.save_sample:
             parser.error("--save-sample needs the FASTA files and --neg-ratio")
-    exclude = frozenset(read_exclusions(args.exclude_file)) if args.exclude_file else frozenset()
-    if exclude:
-        provenance["excluded_assemblies"] = {
-            "file": str(Path(args.exclude_file).resolve()),
-            "sha256": sha256_file(args.exclude_file),
-            "labels": sorted(exclude),
-        }
-        print(f"excluded from training: {', '.join(sorted(exclude))}")
     table, status = prepare_table(args.table, fasta, provenance or None, exclude=exclude)
     summary = group_summary(table)
     print(f"table {status}: {summary}")
@@ -197,7 +198,9 @@ def main(argv=None) -> int:
     )
     sp = result.config["species_summary"]
     print(f"species: {sp}")
-    print(result.results.drop(columns=["best_params", "grid_edges"]).round(4).to_string(index=False))
+    wide = ["best_params", "grid_edges", "grid_edges_after"]  # kept in results.csv, too wide to print
+    print(result.results.drop(columns=[c for c in wide if c in result.results.columns])
+          .round(4).to_string(index=False))
     if args.tune_only:
         print(f"search saved in {args.out}; fit it with: compare --from-tuning {args.out} --out <dir>")
         return 0

@@ -27,34 +27,34 @@ from app.training.modules.steps import DATA, banner, check_packages, need_file, 
 STEP = "s03"
 
 
-def count_records(path: Path) -> int:
-    """Sequences in a FASTA, counted without loading the file (it can be gigabytes)."""
-    total = 0
-    with open(path, "r", errors="replace") as handle:
-        for line in handle:
-            if line.startswith(">"):
-                total += 1
-    return total
-
-
 def sample_path(seed: int) -> Path:
     """Where the drawn sample goes: the name carries the seed, so two draws never collide."""
     return DATA / f"cRNA_sample_seed{seed}.fasta"
 
 
-def draw(coding: Path, ncrna: Path, seed: int, neg_ratio: float, out: Path) -> dict:
-    """Write ``neg_ratio`` coding sequences per ncRNA to ``out`` and report what was drawn."""
-    from app.training.modules.dataset import sample_fasta_records
+def draw(coding: Path, ncrna: Path, seed: int, neg_ratio: float, out: Path,
+         exclude: frozenset = frozenset()) -> dict:
+    """Write ``neg_ratio`` coding sequences per ncRNA to ``out`` and report what was drawn.
 
-    n_ncrna = count_records(ncrna)
+    The declared exclusions are applied on BOTH sides of the ratio, before the draw: the ncRNA are
+    counted without them and the drawn coding sequences never include them. Applying them afterwards,
+    when the table is built, would take its own records out of each class independently and leave a
+    "1:1" set with different counts per class.
+    """
+    from app.training.modules.dataset import count_records, sample_fasta_records
+
+    n_ncrna = count_records(ncrna, exclude)
     k = int(round(n_ncrna * neg_ratio))
+    if exclude:
+        print(f"   excluded from both classes before drawing: {', '.join(sorted(exclude))}")
     print(f"   ncRNA: {n_ncrna}  ->  drawing {k} coding sequences (ratio {neg_ratio:g}, seed {seed})")
 
-    drawn = sample_fasta_records(coding, k, seed)
+    drawn = sample_fasta_records(coding, k, seed, exclude)
     out.write_bytes(drawn)
     digest = hashlib.sha256(drawn).hexdigest()
     print(f"   wrote {out} ({len(drawn) / 1048576:.1f} MB)\n   sha256 {digest}")
-    return {"n_ncRNA": n_ncrna, "k": k, "seed": seed, "neg_ratio": neg_ratio, "sha256": digest}
+    return {"n_ncRNA": n_ncrna, "k": k, "seed": seed, "neg_ratio": neg_ratio, "sha256": digest,
+            "excluded": sorted(exclude)}
 
 
 def main(argv=None) -> int:
@@ -81,7 +81,13 @@ def main(argv=None) -> int:
 
     need_file(args.ncrna, "put the ncRNA FASTA in datasets/")
     need_file(args.coding, "the full coding FASTA, or download the published sample instead")
-    draw(args.coding, args.ncrna, args.seed, args.neg_ratio, out)
+    # Imported here, not at the top: check_packages() above must be the one to report a missing
+    # dependency, and both of these reach app.training.modules.dataset, which needs them all.
+    from app.training.modules.dataset import read_exclusions
+    from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
+
+    exclude = frozenset(read_exclusions(EXCLUSIONS_FILE))
+    draw(args.coding, args.ncrna, args.seed, args.neg_ratio, out, exclude)
     print("\n   next: python -m app.training.s04_tune")
     return 0
 

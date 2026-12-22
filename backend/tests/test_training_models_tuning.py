@@ -273,3 +273,67 @@ def test_evaluate_reports_specificity_as_coding_recall():
     metrics = evaluate(Stub(), np.zeros((5, 1)), y, threshold=0.5)
     assert metrics["specificity"] == pytest.approx(2 / 3)
     assert metrics["recall"] == pytest.approx(1.0)
+
+
+def test_widening_never_proposes_a_value_a_parameter_cannot_take():
+    """``subsample`` and ``colsample_bytree`` are fractions of the data: 1.0 is the end of the search.
+
+    Doubling them gave 2.0, which XGBoost refuses, and the search scored those fits nan instead of
+    stopping: a third of the widened grid dropped out of the comparison with only a warning.
+    """
+    from sklearn.model_selection import ParameterGrid
+
+    from app.training.modules.models import get_model_specs
+    from app.training.modules.tuning import edge_params, extend_grid
+
+    grid = get_model_specs(names=["xgboost"])["xgboost"].param_grid
+    best = {**{k: v[0] for k, v in grid.items()}, "subsample": 1.0, "colsample_bytree": 1.0}
+    wider = extend_grid(grid, edge_params(grid, best))
+    assert wider["subsample"] == grid["subsample"], "nothing lies beyond a fraction's upper bound"
+    assert wider["colsample_bytree"] == grid["colsample_bytree"]
+    for candidate in ParameterGrid(wider):
+        assert 0 < candidate["subsample"] <= 1 and 0 < candidate["colsample_bytree"] <= 1
+
+
+def test_a_grid_already_at_its_bounds_is_not_searched_twice():
+    """When every edge is at its own bound there is no wider grid, so the hours are not paid again."""
+    import dataclasses
+
+    from app.training.modules.tuning import tune
+
+    calls = []
+    spec = dataclasses.replace(light_specs(names=["xgboost"])["xgboost"],
+                               param_grid={"subsample": [0.8, 1.0], "n_estimators": [2]})
+    X, y, _ = split_xy(synthetic_table(n_per_class=30, seed=4, n_groups=4))
+
+    import app.training.modules.tuning as tuning_module
+
+    original = tuning_module._search
+
+    def counting_search(*args, **kwargs):
+        calls.append(args[0].param_grid)
+        return original(*args, **kwargs)
+
+    tuning_module._search = counting_search
+    try:
+        result = tune(spec, X, y, None, cv=2, scoring="f1", seed=2027, n_jobs=1, min_f1=1.01)
+    finally:
+        tuning_module._search = original
+    if result.best_params.get("subsample") == 1.0:
+        assert len(calls) == 1, f"the same grid was searched twice: {calls}"
+        assert result.extended is False
+
+
+def test_the_widened_grid_reports_its_own_edges():
+    """``grid_edges`` describes the first grid; a widened run must also say where its best landed."""
+    import dataclasses
+
+    from app.training.modules.tuning import tune
+
+    spec = dataclasses.replace(light_specs(names=["random_forest"])["random_forest"],
+                               param_grid={"n_estimators": [2, 4]})
+    X, y, _ = split_xy(synthetic_table(n_per_class=30, seed=5, n_groups=4))
+    result = tune(spec, X, y, None, cv=2, scoring="f1", seed=2027, n_jobs=1, min_f1=1.01)
+    if result.extended:
+        assert result.edge_params, "the edges that triggered the widening are kept"
+        assert isinstance(result.edge_params_after, dict), "and the widened grid's own edges"

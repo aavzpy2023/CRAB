@@ -37,6 +37,9 @@ class TuningResult:
     cv_results: pd.DataFrame
     edge_params: Dict[str, str] = field(default_factory=dict)  # param -> "lower"/"upper" edge of the grid
     extended: bool = False  # grid was widened once because the best sat on an edge below min_f1
+    #: The edges of the WIDENED grid, when one was searched. ``edge_params`` keeps describing the first
+    #: grid, so without this a widened run cannot say whether its best is again on a boundary.
+    edge_params_after: Dict[str, str] = field(default_factory=dict)
 
 
 def _search(
@@ -58,7 +61,10 @@ def _search(
     """
     n_jobs = default_n_jobs() if n_jobs is None else n_jobs
     folds = make_folds(groups, cv, seed, stratify)
-    common = dict(scoring=scoring, cv=folds, n_jobs=n_jobs, refit=False)
+    # error_score="raise": a candidate the estimator refuses must stop the search. The default scores
+    # it nan and goes on, so a whole region of the grid can drop out of the comparison with nothing
+    # but a warning to say so, and the run reports a best chosen among fewer candidates than it claims.
+    common = dict(scoring=scoring, cv=folds, n_jobs=n_jobs, refit=False, error_score="raise")
     if n_iter is None or n_iter >= len(ParameterGrid(spec.param_grid)):
         search = GridSearchCV(spec.estimator, spec.param_grid, **common)
     else:
@@ -93,8 +99,23 @@ def edge_params(grid: Dict[str, List[Any]], best: Dict[str, Any]) -> Dict[str, s
     return edges
 
 
+#: Parameters that are a fraction of the data or of the features. Beyond 1.0 they are not a wider
+#: search but a value the estimator refuses (XGBoost: "value 2 for Parameter subsample exceed bound
+#: [0,1]"), so the edge is where the search can honestly stop. Keyed by the leaf name, so a Pipeline
+#: prefix such as ``svc__`` still matches.
+UPPER_BOUNDS: Dict[str, float] = {
+    "subsample": 1.0, "colsample_bytree": 1.0, "colsample_bylevel": 1.0, "colsample_bynode": 1.0,
+    "max_features": 1.0, "max_samples": 1.0, "validation_fraction": 1.0,
+}
+
+
 def extend_grid(grid: Dict[str, List[Any]], edges: Dict[str, str]) -> Dict[str, List[Any]]:
-    """One more value beyond each edge: double (upper) or halve (lower). Ints stay ints."""
+    """One more value beyond each edge: double (upper) or halve (lower). Ints stay ints.
+
+    A parameter already at its own upper bound (``UPPER_BOUNDS``) gets nothing: there is no value
+    beyond it to try. The returned grid can therefore equal the one given, which is the caller's
+    signal that the search is already as wide as it can be.
+    """
     new = {k: list(v) for k, v in grid.items()}
     for name, side in edges.items():
         nums = [v for v in new[name] if _is_number(v)]
@@ -103,6 +124,10 @@ def extend_grid(grid: Dict[str, List[Any]], edges: Dict[str, str]) -> Dict[str, 
         if isinstance(edge, int):
             value = int(round(value))
             if value < 1 or value == edge:
+                continue
+        if side == "upper":
+            bound = UPPER_BOUNDS.get(name.split("__")[-1])
+            if bound is not None and value > bound:
                 continue
         new[name].append(value)
     return new
@@ -128,10 +153,18 @@ def tune(
     result = _search(spec, X, y, groups, cv, scoring, n_iter, seed, n_jobs, stratify)
     result.edge_params = edge_params(spec.param_grid, result.best_params)
     if result.edge_params and result.best_score < min_f1:
-        wider = replace(spec, param_grid=extend_grid(spec.param_grid, result.edge_params))
+        grid = extend_grid(spec.param_grid, result.edge_params)
+        if grid == spec.param_grid:
+            # Every edge is already at the parameter's own bound: searching the same grid again would
+            # cost the same hours and return the same answer. The edges stay reported, so the run says
+            # where its optimum sits.
+            return result
         edges = result.edge_params
-        result = _search(wider, X, y, groups, cv, scoring, n_iter, seed, n_jobs, stratify)
-        result.edge_params, result.extended = edges, True
+        result = _search(replace(spec, param_grid=grid), X, y, groups, cv, scoring, n_iter, seed,
+                         n_jobs, stratify)
+        result.edge_params = edges  # the edges that triggered the widening, of the first grid
+        result.edge_params_after = edge_params(grid, result.best_params)  # of the grid that was searched
+        result.extended = True
     return result
 
 
