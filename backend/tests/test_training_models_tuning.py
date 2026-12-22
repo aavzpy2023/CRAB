@@ -249,3 +249,27 @@ def test_class_balance_rejects_bad_mode_and_missing_weight():
         get_model_specs(class_balance="balanced", pos_weight=2.0)
     with pytest.raises(ValueError, match="pos_weight"):
         get_model_specs(class_balance="auto")
+
+
+def test_evaluate_reports_specificity_as_coding_recall():
+    """The paper states specificity, so a run has to produce it, defined as TN / (TN + FP).
+
+    Pinned on a hand-counted case rather than on a fitted model: 3 negatives, of which the stub calls
+    one positive, gives 2/3. Also a reminder of why the number is weak on the imbalanced run, where
+    true negatives outnumber everything else.
+    """
+    import numpy as np
+
+    from app.training.modules.evaluation import evaluate
+
+    class Stub:
+        """Scores fixed by hand; the last negative is the one scored above the threshold."""
+
+        def predict_proba(self, X):
+            scores = np.array([0.9, 0.9, 0.1, 0.1, 0.8])
+            return np.column_stack([1 - scores, scores])
+
+    y = np.array([1, 1, 0, 0, 0])
+    metrics = evaluate(Stub(), np.zeros((5, 1)), y, threshold=0.5)
+    assert metrics["specificity"] == pytest.approx(2 / 3)
+    assert metrics["recall"] == pytest.approx(1.0)

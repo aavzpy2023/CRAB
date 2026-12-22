@@ -24,14 +24,21 @@ def default_threshold(model: BaseEstimator) -> float:
 def evaluate(
     model: BaseEstimator, X, y: np.ndarray, threshold: Optional[float] = None,
 ) -> Dict[str, float]:
-    """Metrics at ``threshold`` on the score (default: 0.5 for P(ncRNA), 0 for a margin)."""
+    """Metrics at ``threshold`` on the score (default: 0.5 for P(ncRNA), 0 for a margin).
+
+    ``specificity`` is recall of the coding class, TN / (TN + FP). It is reported because the paper
+    states it, but read it with care on the imbalanced run: with ~141 coding sequences per ncRNA it
+    is dominated by true negatives and stays near 1 whatever the model does.
+    """
     scores = decision_scores(model, X)
     pred = (scores > (default_threshold(model) if threshold is None else threshold)).astype(int)
+    negatives = (y == 0)
     return {
         "accuracy": accuracy_score(y, pred),
         "precision": precision_score(y, pred, zero_division=0),
         "recall": recall_score(y, pred, zero_division=0),
         "f1": f1_score(y, pred, zero_division=0),
+        "specificity": float((pred[negatives] == 0).mean()) if negatives.any() else float("nan"),
         "mcc": matthews_corrcoef(y, pred),
         "roc_auc": roc_auc_score(y, scores),
         "pr_auc": average_precision_score(y, scores),
