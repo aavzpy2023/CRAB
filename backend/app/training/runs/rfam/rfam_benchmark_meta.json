@@ -1,0 +1,43 @@
+{
+  "step": "s14_1",
+  "rfam_release": "15.1",
+  "cdhit": {
+    "identity": 0.8,
+    "coverage": 0.8,
+    "word_size": null,
+    "version": null
+  },
+  "blast_exclusion": {
+    "identity_pct": 90.0,
+    "query_coverage_pct": 80.0
+  },
+  "regions_in_table": 260792,
+  "reported_before_cdhit": 258222,
+  "unexplained_difference": 2570,
+  "sequences_after_cdhit": 65266,
+  "excluded_similar_to_training": 4191,
+  "retained": 61075,
+  "families_in_table": 828,
+  "sources": {
+    "regions": {
+      "file": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/rfam/benchmark/regiones_bacteria_benchmark.tsv",
+      "bytes": 20614547,
+      "sha256": "c7b5e1e215350362c352db09ae644609ea26ad08035efa39401390d87ba726af"
+    },
+    "fasta": {
+      "file": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/rfam/benchmark/Rfam_bacteria1_80.fa",
+      "bytes": 18227015,
+      "sha256": "5dc541ca0c00e55ac4279bb9de9c4f99504092b119a2884925141f6f9202e948"
+    },
+    "excluded": {
+      "file": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/rfam/benchmark/secuencias_excluidas90.txt",
+      "bytes": 113117,
+      "sha256": "ee288655aaf1baa4b1503e843bf6a824fd6d319aa002dba4eb94c26e0d88e4f4"
+    }
+  },
+  "retained_fasta": {
+    "file": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/rfam/benchmark/Rfam_sin_similitud90.fa",
+    "records": 61075,
+    "agrees_with_exclusion": true
+  }
+}
