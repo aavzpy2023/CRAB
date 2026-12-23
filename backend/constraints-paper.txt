@@ -1,0 +1,35 @@
+# The library versions the paper's numbers were produced with, measured 2026-12-23 in the `crab`
+# environment of the training machine. The project's own dependencies in pyproject.toml carry only
+# lower bounds, which is right for an application and useless for reproducing a result: a fresh
+# install a year from now would fit the models with different versions of scikit-learn and xgboost
+# and report slightly different metrics, with nothing recording why.
+#
+# Install the whole project into one environment with:
+#
+#     conda create -y -n crabenv python=3.11 r-base pip
+#     conda run -n crabenv pip install -c backend/constraints-paper.txt \
+#         -e backend[interpret,dev] CPAT==3.0.5
+#
+# r-base is conda's because CPAT fits its logistic model by calling Rscript; CPC2 is not on PyPI and
+# stays an external release, run with this same interpreter.
+#
+# Only what decides a number is pinned. The web stack, the test tools and the linters are left to
+# float: none of them touches a model, a split or a metric.
+
+numpy==2.4.6
+pandas==3.1.2
+scikit-learn==1.9.1
+scipy==1.17.1
+xgboost==3.2.0
+joblib==1.6.0
+biopython==1.89
+
+# Step 10 and 11, the SHAP figures.
+shap==0.51.0
+matplotlib==3.11.2
+numba==0.68.1
+cloudpickle==3.1.3
+slicer==0.0.8
+
+# CPAT 3.0.5, the version steps 12 and 13 compare against.
+pysam==0.24.1

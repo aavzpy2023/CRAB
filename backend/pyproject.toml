@@ -26,6 +26,12 @@ interpret = [
     "shap>=0.46",
     "matplotlib>=3.8",
 ]
+# Everything in one request, so nobody has to know which extra holds what:
+#     pip install -e ".[all]"
+# The quotes matter: zsh and bash both expand brackets as a glob pattern without them.
+all = [
+    "rna_mining-backend[interpret,dev]",
+]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.25.0",
