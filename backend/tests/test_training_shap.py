@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 from app.training.modules.dataset import FEATURE_COLUMNS, GROUP_COLUMN, LABEL_COLUMN
-from app.training.s10_shap import main, need_interpret_packages, rows_of_the_fit
+from app.training.s10_shap import main, need_interpret_packages, rows_of_the_fit, shap_folder
 
 
 @pytest.fixture(autouse=True)
@@ -127,8 +127,8 @@ def figure_packages_present(monkeypatch):
 def write_shap(run, rows, model="xgboost", columns=None, dtype="U8"):
     """A ``shap/`` folder as step 10 leaves it, for the rows given."""
     columns = FEATURE_COLUMNS if columns is None else columns
-    folder = run / "shap"
-    folder.mkdir(exist_ok=True)
+    folder = shap_folder(run)
+    folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(1)
     np.savez_compressed(folder / "shap_values.npz",
                         values=rng.normal(size=(len(rows), len(columns))),
@@ -264,3 +264,37 @@ def test_each_run_and_each_venue_gets_its_own_folder():
     assert paper == base / "balanced_fit_20261222_1843"
     assert paper != other
     assert document == paper / "gdocs"  # beside the paper's set, never on top of it
+
+
+def test_the_interaction_partner_is_the_majority_of_seeded_draws(monkeypatch):
+    """shap draws 10,000 rows with no seed of its own, so a single call is not an answer."""
+    import sys
+
+    from app.training.s10_shap import interaction_partners
+
+    calls = []
+    # Four draws out of five say GAA; the first one, taken alone, would have said AGG.
+    answers = iter([1, 0, 0, 0, 0])
+
+    class FakeShap:
+        @staticmethod
+        def approximate_interactions(feature, values, X):
+            calls.append(feature)
+            return [next(answers)]
+
+    monkeypatch.setitem(sys.modules, "shap", FakeShap)
+    X = pd.DataFrame(np.zeros((3, 2)), columns=["GAA", "AGG"])
+    chosen, votes = interaction_partners(np.zeros((3, 2)), X, ["TAA"], seed=2027, repeats=5)
+
+    assert chosen["TAA"] == "GAA"  # the majority, never the first draw
+    assert votes["TAA"] == {"GAA": 4, "AGG": 1}
+    assert len(calls) == 5
+
+
+def test_the_shap_output_sits_beside_the_runs_and_is_never_taken_for_one(tmp_path):
+    """runs/shap/<run>/ gathers every explanation, and must not itself look like a run."""
+    run, _, _ = make_run(tmp_path)
+    folder = write_shap(run, train_rows(run))
+    assert folder == run.parent / "shap" / run.name
+    assert not (folder / "run_config.json").exists()  # finished_runs() would otherwise return it
+    assert load_shap(run)[2]["model"] == "xgboost"  # and step 11 finds it there

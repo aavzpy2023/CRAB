@@ -2,7 +2,7 @@
 
 Separate from step 10 on purpose: computing the SHAP values takes a pass over the whole training
 partition, while redrawing a figure at another journal's column width must be instant. This step
-recomputes nothing. It reads ``<run>/shap/`` and writes three figures, each a figure of the
+recomputes nothing. It reads ``runs/shap/<run name>/`` and writes three figures, each a figure of the
 manuscript in its own right:
 
 - **A, importance**: mean |SHAP| per trinucleotide, with the 95 % confidence interval of that mean.
@@ -34,7 +34,8 @@ from pathlib import Path
 try:
     from app.training.modules import paper_style as ps
     from app.training.modules.steps import banner, need_file, require_backend_cwd
-    from app.training.s10_shap import EXPLAINABLE, need_interpret_packages, newest_run, rows_of_the_fit
+    from app.training.s10_shap import (EXPLAINABLE, need_interpret_packages, newest_run,
+                                       rows_of_the_fit, shap_folder)
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -126,7 +127,7 @@ def load_shap(run: Path):
 
     import numpy as np
 
-    folder = need_file(run / "shap" / "shap_values.npz",
+    folder = need_file(shap_folder(run) / "shap_values.npz",
                        f"run {run.name} has no SHAP values; run step 10 first").parent
     stored = np.load(folder / "shap_values.npz", allow_pickle=False)
     values, columns, rows = stored["values"], [str(c) for c in stored["columns"]], stored["rows"]
@@ -280,7 +281,7 @@ def figure_c(values, X, out: Path, sources, config, venue: str, palette: str) ->
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--run", help="run whose shap/ folder to draw from (default: the newest)")
+    parser.add_argument("--run", help="run whose SHAP output to draw from (default: the newest)")
     parser.add_argument("--out", default=str(FIGURES), help=f"where to write (default: {FIGURES})")
     parser.add_argument("--venue", default="default", choices=sorted(ps.VENUES),
                         help="journal, for the column width (default: 85 mm single column)")
@@ -302,9 +303,10 @@ def main(argv=None) -> int:
     run = Path(args.run) if args.run else newest_run()
     values, X, config = load_shap(run)
     if config.get("model") not in EXPLAINABLE:
-        raise SystemExit(f"{run}/shap was written for {config.get('model')}, which has no figures here")
+        raise SystemExit(f"{shap_folder(run)} was written for {config.get('model')}, "
+                         "which has no figures here")
     out = output_folder(Path(args.out), run.name, args.venue)
-    sources = [str(run / "shap" / "shap_values.npz"), str(run / "shap" / "shap_config.json")]
+    sources = [str(shap_folder(run) / "shap_values.npz"), str(shap_folder(run) / "shap_config.json")]
     print(f"   {run.name}: {config['model']} on {len(values):,} rows, {values.shape[1]} features")
 
     # 'all' goes to a folder per palette, never beside the paper's figures: two files of the same

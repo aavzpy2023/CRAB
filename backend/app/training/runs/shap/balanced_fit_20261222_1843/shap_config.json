@@ -15,6 +15,20 @@
     "TGA": "ATT",
     "ATG": "TGA"
   },
+  "interaction_partner_votes": {
+    "TAA": {
+      "GAA": 7,
+      "AGG": 2,
+      "ATC": 1
+    },
+    "TGA": {
+      "ATT": 9,
+      "GAA": 1
+    },
+    "ATG": {
+      "TGA": 10
+    }
+  },
   "mean_abs_shap_top": {
     "TAA": 2.5493674278259277,
     "TGA": 2.206231117248535,

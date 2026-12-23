@@ -68,6 +68,19 @@ def newest_run() -> Path:
     raise SystemExit("No finished run with models/ found; pass --run")
 
 
+def shap_folder(run: Path) -> Path:
+    """Where a run's SHAP output lives: ``runs/shap/<run name>/``.
+
+    Beside the runs rather than inside one, so that every explanation this project has produced is
+    in one place and a reviewer can see at a glance which runs were explained, instead of opening
+    each run to find out. The folder is named after the run, which is what ties the two together;
+    `run_config.json` is not duplicated here, since the run it names is one directory away.
+
+    It is not itself a run: it has no ``run_config.json``, so ``finished_runs`` never returns it.
+    """
+    return run.parent / "shap" / run.name
+
+
 def model_path(run: Path, name: str) -> Path:
     return need_file(run / "models" / f"{name}.joblib",
                      f"run {run.name} has no fitted {name}; it may have been a tune-only run")
@@ -130,8 +143,41 @@ def write_importance(path: Path, values, columns: List[str]) -> List[str]:
     return table["trinucleotide"].tolist()
 
 
-def draw(values, X, out: Path, ranked: List[str], top: int) -> dict:
-    """The three figures the interpretability section uses. Returns the interaction partners."""
+def interaction_partners(values, X, features: List[str], seed: int, repeats: int = 10):
+    """``(partner per feature, how the repeats voted)``: the trinucleotide SHAP finds interacting
+    most with each one, and whether that answer survives being asked again.
+
+    ``shap.approximate_interactions`` ranks on 10,000 rows drawn with numpy's global generator and
+    no seed of its own, so above that many rows it can answer differently on every call with the
+    same data. Seeding it makes the figure reproducible, which it was not before. The vote says
+    whether the answer is worth putting in a sentence: a partner that wins 10 times out of 10 is a
+    finding, one that wins 4 times is an artefact of which rows were drawn.
+
+    It picks by approximate interaction strength, NOT by co-occurrence, which is what the paper has
+    to say. Seeding numpy's global generator is a side effect, and the only way in: the function
+    takes no random_state.
+    """
+    from collections import Counter
+
+    import numpy as np
+    import shap
+
+    def top_partner(step: int) -> str:
+        np.random.seed(seed + step)
+        return str(X.columns[shap.approximate_interactions(feature, values, X)[0]])
+
+    chosen, votes = {}, {}
+    for feature in features:
+        tally = Counter(top_partner(step) for step in range(repeats))
+        # The majority, not the first draw: on this data the first draw returned a partner that
+        # won 2 times out of 10, which would have put a minority answer in the figure.
+        chosen[feature] = tally.most_common(1)[0][0]
+        votes[feature] = dict(tally.most_common())
+    return chosen, votes
+
+
+def draw(values, X, out: Path, ranked: List[str], top: int, partners: dict) -> None:
+    """The three figures the interpretability section uses: a quick look, not the paper's (step 11)."""
     import matplotlib
     matplotlib.use("Agg")  # no display on a training machine or over SSH
     import matplotlib.pyplot as plt
@@ -147,16 +193,9 @@ def draw(values, X, out: Path, ranked: List[str], top: int) -> dict:
     shap.summary_plot(values, X, show=False, plot_type="bar", max_display=min(20, len(ranked)))
     save("shap_bar")
 
-    partners = {}
     for feature in ranked[:top]:
-        # interaction_index="auto" picks by approximate interaction strength, NOT by co-occurrence:
-        # the paper has to name the partner this returns rather than describe how it was chosen.
-        order = shap.approximate_interactions(feature, values, X)
-        partner = X.columns[order[0]]
-        partners[feature] = partner
-        shap.dependence_plot(feature, values, X, interaction_index=partner, show=False)
+        shap.dependence_plot(feature, values, X, interaction_index=partners[feature], show=False)
         save(f"shap_dependence_{feature}")
-    return partners
 
 
 def main(argv=None) -> int:
@@ -196,11 +235,12 @@ def main(argv=None) -> int:
         where += f", {args.sample} rows sampled at seed {args.seed}"
     print(f"   explaining {len(X):,} rows of {where} with {len(X.columns)} features")
 
-    out = run / "shap"
+    out = shap_folder(run)
     out.mkdir(parents=True, exist_ok=True)
     values = shap_matrix(model, X)
     ranked = write_importance(out / "shap_importance.csv", values, list(X.columns))
-    partners = draw(values, X, out, ranked, args.top)
+    partners, votes = interaction_partners(values, X, ranked[:args.top], args.seed)
+    draw(values, X, out, ranked, args.top, partners)
 
     import numpy as np
     # Plain string and integer arrays, never object arrays: the file must load with
@@ -212,11 +252,16 @@ def main(argv=None) -> int:
         "run": str(run), "model": name, "partition": args.on, "n_rows": int(len(X)),
         "sample": args.sample, "seed": args.seed,
         "top_features": ranked[:args.top], "interaction_partners": partners,
+        # How the repeated draws voted. A partner that does not win every time must not be named
+        # in the manuscript as if it were the answer.
+        "interaction_partner_votes": votes,
         "mean_abs_shap_top": {f: float(np.abs(values[:, list(X.columns).index(f)]).mean())
                               for f in ranked[:args.top]},
     }, indent=2) + "\n", encoding="utf-8")
 
-    print(f"   top {args.top}: " + ", ".join(f"{f} (with {partners[f]})" for f in ranked[:args.top]))
+    print(f"   top {args.top}: " + ", ".join(
+        f"{f} (with {partners[f]}, {votes[f][partners[f]]}/{sum(votes[f].values())} draws)"
+        for f in ranked[:args.top]))
     print(f"   written to {out}/")
     return 0
 
