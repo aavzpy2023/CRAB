@@ -40,7 +40,7 @@ numba==0.68.1
 numpy==2.4.6
 nvidia-nccl-cu12==2.32.7
 opentelemetry-api==1.46.2
-packaging @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_packaging_hc364b38_1795582404/work
+packaging==26.4   # conda's, so pip freeze wrote it as a local path that no other machine has
 pandas==3.1.2
 pathspec==1.1.1
 pillow==13.0.0
