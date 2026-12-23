@@ -69,6 +69,7 @@ Every step also runs on its own, in this order. The numbers are the flow: `s03_1
 | 5.1 | `python -m app.training.s05_1_select_winner` | name the winner, by training CV F1 |
 | 6 | `python -m app.training.s06_train_full` | train the winner on the whole dataset (long) |
 | 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species |
+| 8 | `python -m app.training.s08_build_heldout --run RUN_DIR` | build a test FASTA from the species that run never trained on |
 | 0 | `python -m app.training.s00_run_all [--until 5]` | steps 2 to 6 in order, stopping at the first failure |
 
 No step downloads anything. The large FASTA files are published on Zenodo; you fetch them once and

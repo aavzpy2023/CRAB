@@ -16,6 +16,7 @@ each time, so after one pass through the menu you know how to run any piece of i
     s05  fit the three models and compare them  (s05_1 names the winner)
     s06  train the winner on the whole dataset
     s07  score the external validation set with a trained model
+    s08  build a test FASTA from the species a run never trained on
     s00  all of 2 to 6, in order, without asking
 
 The order matters and the menu follows it. What each step needs from the one before is stated in
@@ -39,6 +40,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("5.1", "name the winning algorithm", "s05_1_select_winner"),
     ("6", "train the winner on the whole dataset (long)", "s06_train_full"),
     ("7", "score the external validation set", "s07_validate_external"),
+    ("8", "build a test FASTA from held-out species", "s08_build_heldout"),
     ("0", "run steps 2 to 6 in order", "s00_run_all"),
 ]
 
@@ -66,6 +68,11 @@ def ask_arguments(module: str) -> List[str]:
                  "--report", ask("Write the report to", "app/training/runs/external_audit.txt")]
     if module == "s07_validate_external":
         argv += ["--run", ask("Run folder of the trained model", "")]
+    if module == "s08_build_heldout":
+        argv += ["--run", ask("Run folder whose held-out species to draw from", ""),
+                 "--coding", ask("Coding FASTA to draw from",
+                                 "app/training/datasets/cRNA_full.fasta"),
+                 "--n-per-class", ask("Records per class in the small file", "60")]
     return argv
 
 
