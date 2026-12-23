@@ -37,8 +37,18 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, Iterator, Set, Tuple
 
-from app.training.modules.dataset import assembly_from_header, binomial
-from app.training.modules.steps import DATA, banner, need_file, require_backend_cwd
+try:
+    from app.training.modules.dataset import assembly_from_header, binomial
+    from app.training.modules.steps import DATA, banner, need_file, require_backend_cwd
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s01_1_scan_full_cds\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 STEP = "s01_1"
 CODING_SUBDIR = "CDS"

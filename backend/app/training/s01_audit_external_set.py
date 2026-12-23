@@ -38,7 +38,17 @@ from typing import Dict, Iterator, Optional, Set, Tuple
 
 import pandas as pd
 
-from app.training.modules.dataset import binomial, species_from_header
+try:
+    from app.training.modules.dataset import binomial, species_from_header
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s01_audit_external_set\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 NCRNA_GLOB = "*.ncrna.fa*"
 CODING_SUBDIR = "CDS"

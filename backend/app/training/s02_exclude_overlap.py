@@ -36,8 +36,18 @@ import argparse
 from pathlib import Path
 from typing import Dict, List
 
-from app.training.modules.dataset import assembly_from_header, is_excluded, read_exclusions
-from app.training.modules.steps import DATA, banner, need_file, require_backend_cwd
+try:
+    from app.training.modules.dataset import assembly_from_header, is_excluded, read_exclusions
+    from app.training.modules.steps import DATA, banner, need_file, require_backend_cwd
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s02_exclude_overlap\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 STEP = "s02"
 EXCLUSIONS_FILE = DATA / "excluded_assemblies.txt"

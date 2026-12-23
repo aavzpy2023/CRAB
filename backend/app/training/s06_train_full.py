@@ -23,13 +23,23 @@ Run it from ``backend/``::
 import argparse
 from pathlib import Path
 
-from app.training import DEFAULT_SEED
-from app.training.modules.models import MODEL_NAMES
-from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
-from app.training.modules.steps import (
-    DATA, RUNS, banner, check_packages, default_jobs, finished_runs, need_file, require_backend_cwd,
-    run_cli, stamp, warn_if_huge,
-)
+try:
+    from app.training import DEFAULT_SEED
+    from app.training.modules.models import MODEL_NAMES
+    from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
+    from app.training.modules.steps import (
+        DATA, RUNS, banner, check_packages, default_jobs, finished_runs, need_file, require_backend_cwd,
+        run_cli, stamp, warn_if_huge,
+    )
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s06_train_full\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 STEP = "s06"
 

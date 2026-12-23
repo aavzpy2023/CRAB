@@ -24,8 +24,18 @@ Run it from ``backend/``::
 """
 import argparse
 
-from app.training import DEFAULT_SEED
-from app.training.modules.steps import banner, check_packages, default_jobs, require_backend_cwd
+try:
+    from app.training import DEFAULT_SEED
+    from app.training.modules.steps import banner, check_packages, default_jobs, require_backend_cwd
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s00_run_all\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 STEP = "s00"
 

@@ -518,3 +518,25 @@ def test_a_balanced_draw_stays_balanced_when_an_assembly_is_excluded(tmp_path):
     counts = table[LABEL_COLUMN].value_counts().to_dict()
     assert counts[0] == counts[1] == 30, f"a 1:1 draw came out {counts}"
     assert not table["seq_id"].str.contains("best7613").any()
+
+
+def test_every_step_says_how_to_launch_it_when_run_as_a_file():
+    """Running a step as a file, not with ``-m``, must explain itself instead of raising ImportError.
+
+    A co-author on Windows and a reviewer unzipping the standalone bundle both reach for the file,
+    and ``ModuleNotFoundError: No module named 'app'`` names neither the cause nor the cure. The
+    guard has to name the step's own module, so a renamed or newly added step cannot print someone
+    else's command.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    steps = sorted(Path("app/training").glob("s0*.py")) + [Path("app/training/run.py")]
+    assert len(steps) >= 12, "steps not found: run this from backend/"
+    for step in steps:
+        done = subprocess.run([sys.executable, str(step)], capture_output=True, text=True, timeout=60)
+        assert done.returncode != 0, step.name
+        message = done.stdout + done.stderr
+        assert "Traceback" not in message, f"{step.name} raised instead of explaining:\n{message}"
+        assert f"python -m app.training.{step.stem}" in message, f"{step.name} names another module"

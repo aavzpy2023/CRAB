@@ -18,7 +18,17 @@ Run it from ``backend/``::
 import argparse
 from pathlib import Path
 
-from app.training.modules.steps import banner, check_packages, finished_runs, require_backend_cwd
+try:
+    from app.training.modules.steps import banner, check_packages, finished_runs, require_backend_cwd
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s05_1_select_winner\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 STEP = "s05_1"
 

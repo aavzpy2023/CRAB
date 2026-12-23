@@ -27,10 +27,20 @@ from typing import Dict, Optional
 import numpy as np
 import pandas as pd
 
-from app.training.modules.dataset import FEATURE_COLUMNS, binomial, iter_clean_records, new_parse_stats
-from app.training.s01_audit_external_set import CODING_GLOB, CODING_SUBDIR, NCRNA_GLOB
-from app.training.modules.steps import DATA, banner, check_packages, require_backend_cwd
-from app.utils.feature_extraction import extract_3mers
+try:
+    from app.training.modules.dataset import FEATURE_COLUMNS, binomial, iter_clean_records, new_parse_stats
+    from app.training.s01_audit_external_set import CODING_GLOB, CODING_SUBDIR, NCRNA_GLOB
+    from app.training.modules.steps import DATA, banner, check_packages, require_backend_cwd
+    from app.utils.feature_extraction import extract_3mers
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.s07_validate_external\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 STEP = "s07"
 EXTERNAL_DIR = DATA / "ncRNA_top1"

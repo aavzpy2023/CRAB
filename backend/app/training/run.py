@@ -25,8 +25,18 @@ that step's own file, at the top.
 import importlib
 from typing import List, Tuple
 
-from app.training import DEFAULT_SEED
-from app.training.modules.steps import ask, ask_choice, check_packages, confirm, default_jobs, require_backend_cwd
+try:
+    from app.training import DEFAULT_SEED
+    from app.training.modules.steps import ask, ask_choice, check_packages, confirm, default_jobs, require_backend_cwd
+except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
+    if exc.name != "app":
+        raise
+    raise SystemExit(
+        "Run this as a module from backend/, not as a file:\n"
+        "    python -m app.training.run\n"
+        "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
+        "the app package cannot be found. To be asked instead: python -m app.training.run"
+    ) from exc
 
 #: (key shown in the menu, what it does, module to import)
 MENU: List[Tuple[str, str, str]] = [
