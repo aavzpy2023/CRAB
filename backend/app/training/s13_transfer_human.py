@@ -81,22 +81,29 @@ def human_sequences(ncrna: Path, coding: Path, out_dir: Path) -> Tuple[Path, pd.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     fasta = out_dir / "human_sequences.fasta"
-    rows, index, skipped = [], 0, {}
-    with fasta.open("w", encoding="utf-8") as handle:
-        for source, is_ncrna in ((ncrna, True), (coding, False)):
-            stats = new_parse_stats()
+    rows, index, sources = [], 0, {}
+    for source, is_ncrna in ((ncrna, True), (coding, False)):
+        kind = "ncRNA" if is_ncrna else "coding_protein"
+        stats = new_parse_stats()
+        kept = 0
+        with fasta.open("a" if index else "w", encoding="utf-8") as handle:
             for original, sequence in iter_clean_records(source.read_bytes(), stats):
                 index += 1
+                kept += 1
                 name = generated_id(index, is_ncrna)
                 handle.write(f">{name}\n{sequence}\n")
-                rows.append({"id": name,
-                             "true_class": "ncRNA" if is_ncrna else "coding_protein",
+                rows.append({"id": name, "true_class": kind,
                              "source_file": source.name, "original_id": original})
-            skipped["ncRNA" if is_ncrna else "coding_protein"] = (
-                stats["skipped_invalid"] + stats["skipped_short"])
+        dropped = stats["skipped_invalid"] + stats["skipped_short"]
+        # Every count the section quotes, stated rather than derived: a number in the manuscript
+        # should be copied from this file, never recomputed by hand from two others.
+        sources[kind] = {"file": str(source), "bytes": source.stat().st_size,
+                         "records_in_file": kept + dropped, "kept": kept, "skipped": dropped,
+                         "skipped_invalid": stats["skipped_invalid"],
+                         "skipped_short": stats["skipped_short"]}
     table = pd.DataFrame(rows)
     table.to_csv(out_dir / "human_sequences.csv", index=False)
-    table.attrs["skipped"] = skipped
+    table.attrs["sources"] = sources
     return fasta, table
 
 
@@ -195,14 +202,16 @@ def main(argv=None) -> int:
     print(f"   {len(table):,} sequences -> {fasta}")
     print(f"   {int((y == 1).sum()):,} ncRNA, {int((y == 0).sum()):,} coding "
           f"({(y == 1).mean():.1%} ncRNA, so this set is near balanced)")
-    skipped = table.attrs.get("skipped", {})
-    print(f"   the shared filter dropped {sum(skipped.values()):,} "
-          f"({skipped.get('ncRNA', 0):,} ncRNA, {skipped.get('coding_protein', 0):,} coding)")
+    sources = table.attrs.get("sources", {})
+    for kind, info in sources.items():
+        print(f"   {kind}: {info['records_in_file']:,} in {Path(info['file']).name}, "
+              f"{info['kept']:,} kept, {info['skipped']:,} dropped by the shared filter")
 
     wanted = [args.only] if args.only else list(TOOLS)
-    rows, provenance = [], {"organism": ORGANISM, "sequences": len(table),
+    rows, provenance = [], {"organism": ORGANISM, "release": "Ensembl 115 (GRCh38)",
+                            "sources": sources, "sequences": len(table),
                             "n_ncRNA": int((y == 1).sum()), "n_coding": int((y == 0).sum()),
-                            "skipped": skipped, "tools": {}}
+                            "ncRNA_share": round(float((y == 1).mean()), 4), "tools": {}}
 
     if "crab" in wanted:
         from app.training.s07_validate_external import find_model

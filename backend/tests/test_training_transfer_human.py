@@ -71,8 +71,13 @@ def test_sequences_the_shared_filter_drops_are_not_handed_to_any_tool(tmp_path):
     fasta, table = human_sequences(ncrna, coding, tmp_path / "work")
 
     assert len(table) == 5  # the two IUPAC-coded records are gone
-    assert table.attrs["skipped"]["ncRNA"] == 2
     assert "W" not in fasta.read_text().upper().replace("GRCH38", "")
+    # Every count the section quotes is stated in the output, not left to be derived by hand.
+    ncrna_source = table.attrs["sources"]["ncRNA"]
+    assert ncrna_source["records_in_file"] == 5  # 3 kept + 2 the filter dropped
+    assert ncrna_source["kept"] == 3 and ncrna_source["skipped"] == 2
+    assert ncrna_source["bytes"] == ncrna.stat().st_size
+    assert table.attrs["sources"]["coding_protein"]["records_in_file"] == 2
 
 
 def test_the_labels_come_from_the_map_and_keep_one_order_for_every_tool(tmp_path):
