@@ -30,11 +30,12 @@ Run it from ``backend/``::
 """
 import argparse
 import sys
+from pathlib import Path
 
 try:
     from app.training import DEFAULT_SEED
     from app.training.modules.steps import (
-        banner, check_packages, confirm, default_jobs, require_backend_cwd,
+        RUNS, banner, check_packages, confirm, default_jobs, launch_dir, require_backend_cwd, stamp,
     )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
@@ -58,14 +59,18 @@ CHAIN = (
 )
 
 
-def step_argv(module: str, seed: int, jobs: int) -> list:
-    """The arguments each step takes; the steps that only read data take none."""
+def step_argv(module: str, seed: int, jobs: int, launch: Path) -> list:
+    """The arguments each step takes; the steps that only read data take none.
+
+    Every training phase is told the same launch folder, so one chain leaves one dated folder
+    holding ``balanced_tune/``, ``balanced_fit/`` and ``full/`` instead of three stamped siblings.
+    """
     if module in ("s04_tune", "s06_train_full"):
-        return ["--seed", str(seed), "--n-jobs", str(jobs)]
+        return ["--seed", str(seed), "--n-jobs", str(jobs), "--run", str(launch)]
     if module == "s03_sample_balanced":
         return ["--seed", str(seed)]
     if module == "s05_fit_compare":
-        return ["--n-jobs", str(jobs)]
+        return ["--n-jobs", str(jobs), "--run", str(launch)]
     return []
 
 
@@ -85,8 +90,12 @@ def main(argv=None) -> int:
     banner(STEP, "the paper's protocol, end to end")
 
     jobs = args.n_jobs or default_jobs()
+    # Stamped once here, not inside each phase, and the folder itself is only made once something
+    # is actually going to run, so --dry-run leaves nothing behind.
+    stamp_now = stamp()
     planned = [row for row in CHAIN if row[0] <= args.until]
     print(f"   seed {args.seed} | {jobs} threads")
+    print(f"   everything of this launch goes under {RUNS / stamp_now}/")
     for number, label, module in planned:
         print(f"     {number}. {label}  (python -m app.training.{module})")
     if args.dry_run:
@@ -107,14 +116,15 @@ def main(argv=None) -> int:
 
     import importlib
 
+    launch = launch_dir(stamp_now)
     for number, label, module in planned:
         step = importlib.import_module(f"app.training.{module}")
-        code = step.main(step_argv(module, args.seed, jobs))
+        code = step.main(step_argv(module, args.seed, jobs, launch))
         if code != 0:
             print(f"\n   STOPPED at step {number} ({label}): it returned {code}. "
                   f"Nothing after it was run.")
             return code
-    print("\n   the whole chain finished. Results in app/training/runs/")
+    print(f"\n   the whole chain finished. Results in {launch}/")
     return 0
 
 

@@ -25,7 +25,8 @@ try:
     from app.training.s03_sample_balanced import sample_path
     from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
     from app.training.modules.steps import (
-        DATA, RUNS, banner, check_packages, default_jobs, need_file, require_backend_cwd, run_cli, stamp,
+        DATA, banner, check_packages, default_jobs, launch_dir, need_file, require_backend_cwd,
+        run_cli,
     )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
@@ -59,7 +60,9 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--cv", type=int, default=5, help="cross-validation folds")
     parser.add_argument("--n-jobs", type=int, default=None)
-    parser.add_argument("--out", type=Path, default=None, help="run folder (default: runs/balanced_tune_<date>)")
+    parser.add_argument("--run", type=Path, default=None,
+                        help="the launch folder to write inside (default: a new runs/<date>_<time>)")
+    parser.add_argument("--out", type=Path, default=None, help="the phase folder itself, named freely")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -68,7 +71,7 @@ def main(argv=None) -> int:
 
     coding = coding_input(args.seed)
     ncrna = need_file(DATA / "ncRNA.fasta")
-    out = args.out or RUNS / f"balanced_tune_{stamp()}"
+    out = args.out or (args.run or launch_dir()) / "balanced_tune"
     jobs = args.n_jobs or default_jobs()
 
     argv_cli = [

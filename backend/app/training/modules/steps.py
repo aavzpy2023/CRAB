@@ -84,14 +84,32 @@ def warn_if_huge(path: Path, limit_mb: int = 1000) -> None:
         print("         Run s03_1_estimate_runtime first and check the free memory.")
 
 
+def launch_dir(name: Optional[str] = None) -> Path:
+    """The folder of one launch: ``runs/<date>_<time>/``, created if needed.
+
+    Everything one launch produces hangs from it: a subfolder per training phase
+    (``balanced_tune/``, ``balanced_fit/``, ``full/``) and, under each of those, the steps that read
+    its model. Until 2026-12-23 every phase stamped a folder of its own, so one launch left three
+    siblings bearing three different times and nothing said which belonged together (user decision).
+    """
+    folder = RUNS / (name or stamp())
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 def finished_runs(pattern: str) -> List[Path]:
-    """Run folders matching ``pattern`` that reached the end, newest first.
+    """Phase folders matching ``pattern`` that reached the end, newest first.
 
     ``run_config.json`` is written only once every model has finished, so its absence marks a run
     that was interrupted; taking one of those as a starting point would silently use partial results.
+    Both layouts are searched — ``runs/<launch>/<phase>/`` and the pre-2026-12-23
+    ``runs/<phase>_<stamp>/`` — because the runs the paper cites were made under the old one.
+    Ordering is by when ``run_config.json`` was written, since a nested phase folder carries no time
+    in its own name and comparing it with a stamped one by name would put every old run first.
     """
-    found = [p for p in RUNS.glob(pattern) if (p / "run_config.json").is_file()]
-    return sorted(found, reverse=True)
+    found = [p for p in (*RUNS.glob(pattern), *RUNS.glob(f"*/{pattern}"))
+             if (p / "run_config.json").is_file()]
+    return sorted(found, key=lambda p: (p / "run_config.json").stat().st_mtime, reverse=True)
 
 
 def step_dir(run: Path, step: str) -> Path:

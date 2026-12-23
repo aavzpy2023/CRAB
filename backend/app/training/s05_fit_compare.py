@@ -21,7 +21,8 @@ from pathlib import Path
 
 try:
     from app.training.modules.steps import (
-        RUNS, banner, check_packages, default_jobs, finished_runs, require_backend_cwd, run_cli, stamp,
+        RUNS, banner, check_packages, default_jobs, finished_runs, launch_dir, require_backend_cwd,
+        run_cli,
     )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
@@ -38,9 +39,9 @@ STEP = "s05"
 
 def newest_search() -> Path:
     """The most recent finished search, so the usual case needs no argument."""
-    searches = finished_runs("*_tune_*")
+    searches = finished_runs("*tune*")
     if not searches:
-        raise SystemExit("No finished search in runs/*_tune_*/: run step 4 first "
+        raise SystemExit("No finished search in runs/: run step 4 first "
                          "(python -m app.training.s04_tune)")
     print("   finished searches, newest first:")
     for path in searches[:5]:
@@ -53,7 +54,9 @@ def main(argv=None) -> int:
     parser.add_argument("--from", dest="source", type=Path, default=None,
                         help="the search folder to fit from (default: the newest finished one)")
     parser.add_argument("--n-jobs", type=int, default=None)
-    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--run", type=Path, default=None,
+                        help="the launch folder to write inside (default: the search's own)")
+    parser.add_argument("--out", type=Path, default=None, help="the phase folder itself, named freely")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -64,9 +67,12 @@ def main(argv=None) -> int:
     if not (source / "run_config.json").is_file():
         raise SystemExit(f"Not a finished search: {source} (no run_config.json)")
 
-    # Name the fit after the experiment the search belongs to: balanced_tune_X -> balanced_fit_Y.
-    experiment = source.name.split("_tune_")[0]
-    out = args.out or RUNS / f"{experiment}_fit_{stamp()}"
+    # Name the fit after the experiment the search belongs to: balanced_tune -> balanced_fit.
+    experiment = source.name.split("_tune")[0]
+    # The fit belongs to the launch its search belongs to; a search from the old flat layout,
+    # whose parent is runs/ itself, has no launch to join, so it opens one.
+    launch = args.run or (source.parent if source.parent != RUNS else launch_dir())
+    out = args.out or launch / f"{experiment}_fit"
     jobs = args.n_jobs or default_jobs()
 
     code = run_cli(["compare", "--from-tuning", source, "--out", out, "--n-jobs", jobs],
