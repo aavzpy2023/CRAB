@@ -6,15 +6,27 @@
 #
 # Install the whole project into one environment with:
 #
-#     conda create -y -n crabenv python=3.11 r-base pip
+#     conda create -y -n crabenv -c conda-forge --override-channels python=3.11 r-base=4.6.2 pip
 #     conda run -n crabenv pip install -c backend/constraints-paper.txt \
-#         -e backend[interpret,dev] CPAT==3.0.5
+#         -e "backend[all]" CPAT==3.0.5 six
 #
-# r-base is conda's because CPAT fits its logistic model by calling Rscript; CPC2 is not on PyPI and
-# stays an external release, run with this same interpreter.
+# One channel on purpose: with anaconda's default channels mixed in, r-base 4.6.2 cannot be
+# installed at all, because their python pins libffi and libuuid below what it needs.
+#
+# R is pinned too, and not left to conda's default, which resolved 4.3.1 on 2026-12-23: CPAT fits its
+# logistic model by calling Rscript, so R decides that tool's numbers as much as any Python library
+# here, and 4.6.2 is the version the manuscript's comparison was run with. `six` is not a dependency
+# of this project but of CPC2, which imports it; CPC2 is not on PyPI and stays an external release,
+# run with this same interpreter.
 #
 # Only what decides a number is pinned. The web stack, the test tools and the linters are left to
 # float: none of them touches a model, a split or a metric.
+#
+# Python is pinned to 3.11 and not to a patch release: conda's channels do not carry the same patch
+# everywhere, so asking for one makes the recipe fail on another machine for nothing. The runs of
+# record were made on 3.11.18 and this environment is on whatever 3.11 conda-forge serves; a CPython
+# patch release changes no result of numpy, scikit-learn or xgboost, whose own versions are fixed
+# above. Each run's log prints the interpreter it used, so this is recorded rather than assumed.
 
 numpy==2.4.6
 pandas==3.1.2

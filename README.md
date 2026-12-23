@@ -90,8 +90,8 @@ with the versions the manuscript's numbers were produced with, install against t
 for the comparison with CPAT, an R interpreter:
 
 ```bash
-conda create -y -n crabenv python=3.11 r-base pip
-conda run -n crabenv pip install -c backend/constraints-paper.txt -e "backend[all]" "CPAT==3.0.5"
+conda create -y -n crabenv -c conda-forge --override-channels python=3.11 r-base=4.6.2 pip
+conda run -n crabenv pip install -c backend/constraints-paper.txt -e "backend[all]" "CPAT==3.0.5" six
 ```
 
 `backend/constraints-paper.txt` says which versions and why; `backend/requirements-lock.txt` is the

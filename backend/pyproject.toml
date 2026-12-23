@@ -19,6 +19,17 @@ dependencies = [
     "xgboost>=2.0.0"
 ]
 
+# Without this, the rules depend on whichever ruff is installed: 0.15 reported this tree clean and
+# 0.17 found 300 findings in it, because its defaults grew to cover pyupgrade, isort and more. The
+# selection below is ruff's own historical default, so the check answers the same on any version.
+# Adopting the newer rules is a separate, mechanical change, and not one to make while a training
+# run is executing these very files.
+[tool.ruff]
+line-length = 110          # measured: the widest line of app/ that is not a long string or a URL
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
 [project.optional-dependencies]
 # Step 10 only. Kept out of the core dependencies on purpose: training and serving the
 # model must not require a plotting stack, and shap pulls in a large tree of its own.

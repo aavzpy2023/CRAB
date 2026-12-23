@@ -520,22 +520,39 @@ def test_a_balanced_draw_stays_balanced_when_an_assembly_is_excluded(tmp_path):
     assert not table["seq_id"].str.contains("best7613").any()
 
 
-def test_every_step_says_how_to_launch_it_when_run_as_a_file():
+def test_every_step_says_how_to_launch_it_when_run_as_a_file(tmp_path):
     """Running a step as a file, not with ``-m``, must explain itself instead of raising ImportError.
 
     A co-author on Windows and a reviewer unzipping the standalone bundle both reach for the file,
     and ``ModuleNotFoundError: No module named 'app'`` names neither the cause nor the cure. The
     guard has to name the step's own module, so a renamed or newly added step cannot print someone
     else's command.
+
+    ``app`` is made unimportable on purpose for the subprocess, which is the situation the guard is
+    for. Running the file plainly only reproduces it where the project is not installed: with
+    ``pip install -e .`` the package is on the path however the file is launched, so the guard never
+    fires and this test used to pass or fail according to the machine it ran on.
     """
+    import os
     import subprocess
     import sys
     from pathlib import Path
 
+    blocker = tmp_path / "sitecustomize.py"
+    blocker.write_text(
+        "import sys\n"
+        "class _NoApp:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name == 'app' or name.startswith('app.'):\n"
+        "            raise ModuleNotFoundError(\"No module named 'app'\", name='app')\n"
+        "sys.meta_path.insert(0, _NoApp())\n")
+    env = {**os.environ, "PYTHONPATH": str(tmp_path)}
+
     steps = sorted(Path("app/training").glob("s[0-9]*.py")) + [Path("app/training/run.py")]
     assert len(steps) >= 15, "steps not found: run this from backend/"
     for step in steps:
-        done = subprocess.run([sys.executable, str(step)], capture_output=True, text=True, timeout=60)
+        done = subprocess.run([sys.executable, str(step)], capture_output=True, text=True,
+                              timeout=60, env=env)
         assert done.returncode != 0, step.name
         message = done.stdout + done.stderr
         assert "Traceback" not in message, f"{step.name} raised instead of explaining:\n{message}"
