@@ -212,3 +212,55 @@ def test_every_offered_palette_resolves_to_a_colormap():
     assert DEFAULT_PALETTE in PALETTES
     for name in PALETTES:
         assert colormap(name)(0.0) != colormap(name)(1.0)  # the scale actually goes somewhere
+
+
+def test_the_table_of_figure_a_ranks_every_feature_with_its_interval(tmp_path):
+    """The figure shows twenty; the text may quote any of the sixty-four, so the CSV holds all."""
+    import pandas as pd
+    from app.training.s11_shap_figures import table_a
+
+    run, _, _ = make_run(tmp_path)
+    write_shap(run, train_rows(run))
+    values, X, _ = load_shap(run)
+
+    table = pd.read_csv(table_a(values, X, tmp_path / "figures"))
+    assert len(table) == len(FEATURE_COLUMNS)
+    assert list(table["rank"]) == sorted(table["rank"])
+    assert table["mean_abs_shap"].is_monotonic_decreasing
+    assert (table["ci95_low"] <= table["mean_abs_shap"]).all()
+    assert (table["mean_abs_shap"] <= table["ci95_high"]).all()
+    assert (table["n_sequences"] == len(values)).all()
+
+
+def test_the_table_of_figure_c_carries_the_partner_of_each_panel(tmp_path):
+    """One row per sequence and panel: a column per panel could not name the partner."""
+    import pandas as pd
+    from app.training.s11_shap_figures import table_c
+
+    run, _, _ = make_run(tmp_path)
+    write_shap(run, train_rows(run))
+    values, X, config = load_shap(run)
+
+    table = pd.read_csv(table_c(values, X, tmp_path / "figures", config))
+    panels = config["top_features"]
+    assert len(table) == len(values) * len(panels)
+    assert set(table["panel"]) == set(panels)
+    for panel in panels:
+        rows = table[table["panel"] == panel]
+        assert set(rows["partner"]) == {config["interaction_partners"][panel]}
+        assert rows["frequency"].to_numpy() == pytest.approx(X[panel].to_numpy())
+
+
+def test_each_run_and_each_venue_gets_its_own_folder():
+    """Two runs drawn into one folder would overwrite each other without a word of warning."""
+    from pathlib import Path
+
+    from app.training.s11_shap_figures import output_folder
+
+    base = Path("app/training/figures")
+    paper = output_folder(base, "balanced_fit_20261222_1843", "default")
+    other = output_folder(base, "full_20261222_1850", "default")
+    document = output_folder(base, "balanced_fit_20261222_1843", "gdocs")
+    assert paper == base / "balanced_fit_20261222_1843"
+    assert paper != other
+    assert document == paper / "gdocs"  # beside the paper's set, never on top of it

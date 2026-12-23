@@ -46,6 +46,11 @@ VENUES: dict[str, dict[str, float]] = {
     "ieee": {"single": 88.9, "onehalf": 130.0, "double": 181.0},
     "nature": {"single": 89.0, "onehalf": 120.0, "double": 183.0},
     "plos": {"single": 83.0, "onehalf": 120.0, "double": 173.0},
+    # Not a journal: the text width of a Letter page with one-inch margins, which is what Word
+    # and Google Docs give by default. A manuscript circulated as a document, not as LaTeX, has
+    # its figures placed at that width, and a figure drawn narrower and then stretched (or wider
+    # and then shrunk) carries its font sizes with it. Added here, not in the skill's own file.
+    "gdocs": {"single": 80.0, "onehalf": 120.0, "double": 165.1},
 }
 
 # Okabe-Ito: eight hues that stay distinguishable under the common colour-vision

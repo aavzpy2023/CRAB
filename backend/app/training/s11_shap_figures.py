@@ -16,12 +16,17 @@ and the red/blue of SHAP's own plots is replaced by a blue-to-orange scale that 
 the common colour-vision deficiencies and in grayscale.
 
 Every figure is saved with a ``.prov.json`` beside it recording the files it was drawn from and
-their SHA-256, so a reviewer can tie each figure to the run that produced it.
+their SHA-256, so a reviewer can tie each figure to the run that produced it, and with the CSV of
+the numbers it plots, which is what the manuscript quotes instead of a value read off an axis.
 
 Run it from ``backend/``::
 
     python -m app.training.s11_shap_figures --run app/training/runs/balanced_fit_20261222_1843
-    python -m app.training.s11_shap_figures --venue elsevier --max-display 25
+    python -m app.training.s11_shap_figures --venue gdocs      # the same figures for a document
+    python -m app.training.s11_shap_figures --palette all      # one set per colour scale
+
+Everything lands under ``app/training/figures/<run name>/``, so the path says which run a figure
+describes, and a second run never overwrites the first.
 """
 import argparse
 from pathlib import Path
@@ -134,6 +139,73 @@ def load_shap(run: Path):
     return values, X, config
 
 
+def output_folder(base: Path, run_name: str, venue: str) -> Path:
+    """Where one run's figures go: ``<base>/<run>``, and ``<base>/<run>/<venue>`` off the default.
+
+    One folder per run, so drawing a second run never overwrites the first in silence and the path
+    itself says which run a figure describes. A venue other than the default keeps its own
+    subfolder because the same figures at another width are a second rendering, not a replacement:
+    the manuscript circulated as a document and the journal's submission may need both at once.
+    """
+    folder = base / run_name
+    return folder if venue == "default" else folder / venue
+
+
+def table_a(values, X, out: Path) -> Path:
+    """The numbers behind figure A, for quoting in the text: every feature, not only the drawn ones.
+
+    The figure shows the top twenty; a sentence may need the rank of one that is not among them,
+    and a reviewer may ask for the whole ranking. Both come from here rather than from the npz.
+    """
+    import numpy as np
+    import pandas as pd
+
+    absolute = np.abs(values)
+    mean = absolute.mean(axis=0)
+    halfwidth = 1.96 * absolute.std(axis=0, ddof=1) / np.sqrt(len(absolute))
+    table = pd.DataFrame({
+        "trinucleotide": list(X.columns),
+        "mean_abs_shap": mean,
+        "ci95_low": mean - halfwidth,
+        "ci95_high": mean + halfwidth,
+        "mean_shap": values.mean(axis=0),  # signed: which way the feature pushes on average
+        "n_sequences": len(values),
+    }).sort_values("mean_abs_shap", ascending=False)
+    table.insert(0, "rank", range(1, len(table) + 1))
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "fig_shap_importance.csv"
+    table.to_csv(path, index=False)
+    return path
+
+
+def table_c(values, X, out: Path, config) -> Path:
+    """Every point of figure C, one row per sequence and panel, so the panels can be re-read.
+
+    Long rather than wide: a column per panel would not say which partner each belongs to, and
+    the partner is what the manuscript has to name.
+    """
+    import pandas as pd
+
+    features = list(config["top_features"])
+    partners = config["interaction_partners"]
+    columns = list(X.columns)
+    frames = []
+    for feature in features:
+        partner = partners[feature]
+        frames.append(pd.DataFrame({
+            "panel": feature,
+            "sequence_row": X.index,
+            "frequency": X[feature].to_numpy(),
+            "shap_value": values[:, columns.index(feature)],
+            "partner": partner,
+            "partner_frequency": X[partner].to_numpy(),
+        }))
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "fig_shap_dependence.csv"
+    pd.concat(frames, ignore_index=True).to_csv(path, index=False)
+    return path
+
+
 def figure_a(values, X, out: Path, sources, max_display: int, venue: str,
              palette: str = DEFAULT_PALETTE) -> Path:
     """Mean |SHAP| per trinucleotide, with the 95 % CI of the mean.
@@ -231,7 +303,7 @@ def main(argv=None) -> int:
     values, X, config = load_shap(run)
     if config.get("model") not in EXPLAINABLE:
         raise SystemExit(f"{run}/shap was written for {config.get('model')}, which has no figures here")
-    out = Path(args.out)
+    out = output_folder(Path(args.out), run.name, args.venue)
     sources = [str(run / "shap" / "shap_values.npz"), str(run / "shap" / "shap_config.json")]
     print(f"   {run.name}: {config['model']} on {len(values):,} rows, {values.shape[1]} features")
 
@@ -244,13 +316,15 @@ def main(argv=None) -> int:
         where = out / "palettes" / palette if args.palette == "all" else out
         if args.only in (None, "a"):
             drawn.append(figure_a(values, X, where, sources, args.max_display, args.venue, palette))
+            drawn.append(table_a(values, X, where))
         if args.only in (None, "b"):
             drawn.append(figure_b(values, X, where, sources, args.max_display, args.venue, palette))
         if args.only in (None, "c"):
             drawn.append(figure_c(values, X, where, sources, config, args.venue, palette))
+            drawn.append(table_c(values, X, where, config))
 
     for path in drawn:
-        print(f"   {path}  (+ .png, + .prov.json)")
+        print(f"   {path}" + ("  (+ .png, + .prov.json)" if path.suffix == ".pdf" else ""))
     return 0
 
 

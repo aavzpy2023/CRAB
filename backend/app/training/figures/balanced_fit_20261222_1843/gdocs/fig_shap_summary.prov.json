@@ -1,9 +1,9 @@
 {
   "figure": "fig_shap_summary.pdf",
   "format": "pdf",
-  "created": "2026-12-23T15:06:04+00:00",
+  "created": "2026-12-23T15:20:51+00:00",
   "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s11_shap_figures.py",
-  "git_commit": "c5b8d89b77b90e1607de0ec129adc1ad39492adf",
+  "git_commit": "51eac081aab19c8a130d8af89dc823647ae63b99",
   "inputs": [
     {
       "path": "app/training/runs/balanced_fit_20261222_1843/shap/shap_values.npz",
@@ -21,9 +21,9 @@
   "rows": "48,276 sequences, 20 of 64 features",
   "seed": null,
   "size": {
-    "width_mm": 104.4,
+    "width_mm": 95.76,
     "height_mm": 108.0,
-    "venue": "default",
+    "venue": "gdocs",
     "note": ""
   },
   "software": {
