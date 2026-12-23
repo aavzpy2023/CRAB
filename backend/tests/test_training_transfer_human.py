@@ -1,10 +1,11 @@
 """Step 13: the human comparison has to survive the defect that broke the co-author's own row.
 
-Her CPAT row for Homo sapiens reported 220,378 ncRNA against the 227,645 of her CRAB and CPC2 rows:
-23,896 sequences counted as ncRNA in two columns and as coding in the third, with every metric of
-that row computed from the wrong labelling. Two properties prevent it, and both are tested here —
-the class of a sequence is read from the written map and never from its position, and a table whose
-tools disagree about the class counts is refused rather than reported.
+The Ensembl release-115 files hold 203,749 ncRNA and 245,535 CDS. Her CPAT row was scored against
+exactly those; her CRAB and CPC2 rows were scored against a labelling of 227,645 and 221,639 — the
+same 449,284 sequences with 23,896 of them on the wrong side — so the metrics of those two rows came
+from the wrong labelling. Two properties prevent it, and both are tested here: the class of a
+sequence is read from the written map and never from its position, and a table whose tools disagree
+about the class counts is refused rather than reported.
 
 CPAT and CPC2 are external programs and are not installed for the suite, so what runs here is
 everything around them.
@@ -88,10 +89,13 @@ def test_the_labels_come_from_the_map_and_keep_one_order_for_every_tool(tmp_path
 
 
 def test_a_table_whose_tools_disagree_about_the_class_counts_is_refused():
-    """The defect found in the co-author's workbook, reproduced as the numbers she reported."""
+    """The defect found in the co-author's workbook, reproduced as the numbers she reported.
+
+    Her CPAT row is the sound one: 203,749 / 245,535 are the counts of the release-115 files.
+    """
     rows = [{"tool": "CRAB", "n_ncRNA": 227645, "n_coding": 221639},
             {"tool": "CPC2", "n_ncRNA": 227645, "n_coding": 221639},
-            {"tool": "CPAT", "n_ncRNA": 220378, "n_coding": 228906}]
+            {"tool": "CPAT", "n_ncRNA": 203749, "n_coding": 245535}]
 
     with pytest.raises(SystemExit, match="disagree about the class counts"):
         same_truth_for_every_tool(rows)

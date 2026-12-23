@@ -10,9 +10,11 @@ What the section claims, and therefore what this step must guarantee:
 * **One set of sequences, one set of labels.** Both FASTA are read through ``iter_clean_records``,
   the filter the training pipeline uses, and written into a single file with identifiers generated
   here. The class of a sequence is read from that map, never from its position in the file. The
-  co-author's own human row was tabulated the other way and 23,896 sequences changed class between
-  her CRAB column and her CPAT column, which is the failure this layout makes impossible: the truth
-  counts are computed once, before any tool runs, and every tool's row is checked against them.
+  co-author's own workbook was tabulated the other way: the Ensembl release-115 files hold 203,749
+  ncRNA and 245,535 CDS, which is what her CPAT row was scored against, while her CRAB and CPC2 rows
+  were scored against a labelling of 227,645 and 221,639 — the same 449,284 sequences with 23,896 of
+  them on the wrong side. That is the failure this layout makes impossible: the truth counts are
+  computed once, before any tool runs, and every tool's row is checked against them.
 * **A threshold that was not fitted here.** CRAB keeps the cutoff its sidecar declares, derived from
   out-of-fold predictions on bacterial training data. Applying a bacterial threshold unchanged to
   human sequences is what makes this a transferability test rather than a second validation.
@@ -136,8 +138,9 @@ def same_truth_for_every_tool(rows: List[Dict]) -> None:
     """Refuse a table whose tools disagree about what the sequences are.
 
     ``n_ncRNA`` and ``n_coding`` are properties of the data, so they cannot differ between tools.
-    They did differ in the co-author's human row, by 23,896 sequences, and every metric in that row
-    was computed from the wrong labelling. One assertion here is cheaper than finding it again.
+    They did differ across the co-author's human rows, by 23,896 sequences, and the metrics of the
+    two rows on the wrong side of that count were all computed from the wrong labelling. One
+    assertion here is cheaper than finding it again.
     """
     counts = {(row["n_ncRNA"], row["n_coding"]) for row in rows}
     if len(counts) > 1:
