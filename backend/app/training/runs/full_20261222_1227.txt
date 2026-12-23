@@ -1,0 +1,8 @@
+model: xgboost (winner of app/training/runs/balanced_20261222_1227)
+app/training/datasets/table_full.csv does not match the given FASTA files; rebuilding it
+coding_protein: kept 4254371, skipped 7 with characters outside ACGTUN {'K': 5, 'W': 2, 'R': 2, 'S': 1, 'Y': 1} and 0 shorter than 3 nt
+table rebuilt: {'rows': 4284567, 'rows_with_group': 4284567, 'groups': 860, 'groups_in_both_classes': 849}
+coding_protein: kept 4254371, EXCLUDED 7 with characters outside ACGTUN {'K': 5, 'W': 2, 'S': 1, 'Y': 1, 'R': 2} and 0 shorter than 3 nt
+species: {'groups': 860, 'min_n': 10, 'eligible_groups': 691, 'single_class_groups': 11, 'sequences_per_group': {'min': 1, 'median': 3835.5, 'max': 153621}, 'largest_group_share': 0.035854498249181306}
+  model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall    f1   mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
+xgboost 0.9571     0.6035            0.0004                0.5    0.9995     0.9857  0.9375 0.961 0.961   0.9997  0.9852              0.981          0.9402      0.9601            0.4542         0.9902     0.6228          False

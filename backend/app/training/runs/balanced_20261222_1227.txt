@@ -1,0 +1,9 @@
+app/training/datasets/table_balanced_seed42.csv does not match the given FASTA files; rebuilding it
+coding_protein: sampled 30196 sequences (1 per ncRNA), seed 42
+sample written: /home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/cRNA_sample_seed42.fasta
+table rebuilt: {'rows': 60392, 'rows_with_group': 60392, 'groups': 856, 'groups_in_both_classes': 843}
+species: {'groups': 856, 'min_n': 10, 'eligible_groups': 667, 'single_class_groups': 13, 'sequences_per_group': {'min': 1, 'median': 56.0, 'max': 1676}, 'largest_group_share': 0.027752020135117236}
+        model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall     f1    mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
+      xgboost 0.9872     0.4853            0.4853                0.5    0.9857     0.9829  0.9885 0.9857 0.9714   0.9993  0.9993             0.9831          0.9882      0.9856            0.9829         0.9885     0.9857          False
+random_forest 0.9766     0.5940            0.5940                0.5    0.9759     0.9725  0.9795 0.9760 0.9519   0.9978  0.9978             0.9626          0.9868      0.9746            0.9725         0.9795     0.9760          False
+          svm 0.9804     0.0755            0.0755                0.0    0.9785     0.9755  0.9817 0.9786 0.9571   0.9975  0.9972             0.9727          0.9843      0.9785            0.9755         0.9817     0.9786          False

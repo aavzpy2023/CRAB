@@ -1,0 +1,10 @@
+{
+  "xgboost": {
+    "colsample_bytree": 1.0,
+    "learning_rate": 0.3,
+    "max_depth": 9,
+    "n_estimators": 300,
+    "scale_pos_weight": 140.8614505239614,
+    "subsample": 1.0
+  }
+}
