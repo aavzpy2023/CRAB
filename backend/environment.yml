@@ -1,0 +1,17 @@
+# The conda layer of the environment the whole project runs in: the interpreter, and the R that CPAT
+# fits its logistic model with. The Python packages are not here -- they come from the project's own
+# pyproject.toml, pinned by constraints-paper.txt and recorded exactly in requirements-lock.txt:
+#
+#     conda env create -f backend/environment.yml
+#     conda run -n crabenv pip install -c backend/constraints-paper.txt -e "backend[all]" \
+#         "CPAT==3.0.5" six
+#
+# One channel on purpose: with anaconda's defaults mixed in, r-base 4.6.2 cannot be installed at all,
+# because their python pins libffi and libuuid below what it needs.
+name: crabenv
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - r-base=4.6.2
+  - pip

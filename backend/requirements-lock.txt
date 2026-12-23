@@ -1,0 +1,82 @@
+# Exactly what `pip install -c constraints-paper.txt -e "backend[all]" CPAT==3.0.5 six` produced in
+# the `crabenv` environment of the training machine on 2026-12-23, transitive dependencies included.
+# Written by `pip freeze --exclude-editable`, so the project itself is not listed: install it with
+# `pip install -e backend` after these.
+#
+# This is only the pip layer. The interpreter and R come from conda, see environment.yml:
+#   python 3.11.18, r-base 4.6.2, both from conda-forge.
+# CPC2 1.0.1 is neither: it is not on PyPI and is installed from its own release.
+#
+# Regenerate after any change to the environment, or it silently stops describing it.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+ast_serialize==0.13.1
+biopython==1.89
+click==8.5.1
+cloudpickle==3.1.3
+contourpy==1.3.3
+coverage==7.18.0
+CPAT==3.0.5
+cycler==0.12.1
+Faker==40.83.0
+fastapi==0.168.4
+fonttools==4.69.1
+h11==0.16.0
+httpcore2==2.18.2
+httptools==0.9.0
+httpx2==2.18.2
+idna==3.22
+iniconfig==2.3.1
+joblib==1.6.0
+kiwisolver==1.5.1
+librt==0.17.0
+llvmlite==0.50.0
+matplotlib==3.11.2
+mypy==2.5.0
+mypy_extensions==1.2.0
+narwhals==2.31.0
+numba==0.68.1
+numpy==2.4.6
+nvidia-nccl-cu12==2.32.7
+opentelemetry-api==1.46.2
+packaging @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_packaging_hc364b38_1795582404/work
+pandas==3.1.2
+pathspec==1.1.1
+pillow==13.0.0
+pluggy==1.7.0
+pydantic==2.14.4
+pydantic_core==2.50.5
+Pygments==2.21.1
+pyparsing==3.3.4
+pysam==0.24.1
+pytest==9.2.0
+pytest-archon==0.0.7
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+pytest-mock==3.17.0
+python-dateutil==4.0.0
+python-dotenv==1.2.4
+python-multipart==0.0.37
+PyYAML==6.0.5
+ruff==0.17.8
+scikit-learn==1.9.1
+scipy==1.17.1
+shap==0.51.0
+six==1.17.0
+slicer==0.0.8
+starlette==1.11.2
+threadpoolctl==3.8.0
+tqdm==4.70.2
+truststore==0.10.5
+types-passlib==1.7.7.20260211
+types-requests==2.33.0.20261030
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.1
+uvicorn==0.58.0
+uvloop==0.24.0
+watchfiles==1.3.0
+websockets==17.4
+xgboost==3.2.0
