@@ -6,6 +6,7 @@ recorded that the three belonged together (user decision to nest them). The phas
 ``run_cli`` is replaced, because what is under test is where each phase is told to write, not what it
 computes.
 """
+import importlib  # noqa: F401  (patched by name in one test)
 import json
 
 import pytest
@@ -73,6 +74,25 @@ def test_a_dry_run_stamps_nothing(backend, capsys):
     assert s00.main(["--dry-run", "--yes"]) == 0
     assert list(RUNS.iterdir()) == []
     assert "goes under" in capsys.readouterr().out
+
+
+def test_the_chain_accepts_the_launch_folder_it_is_given(backend, capsys, monkeypatch):
+    """A script that scores the model afterwards must be able to name the folder in advance, rather
+    than hunting for the newest run and risking an older one when a phase fails."""
+    # The chain imports each step inside main(), so the patch goes on importlib itself.
+    monkeypatch.setattr("importlib.import_module", lambda name: _ok())
+
+    assert s00.main(["--run", "app/training/runs/mine", "--until", "2", "--yes"]) == 0
+    assert "app/training/runs/mine/" in capsys.readouterr().out
+    assert (RUNS / "mine").is_dir()
+
+
+def _ok():
+    class _Step:
+        @staticmethod
+        def main(argv):
+            return 0
+    return _Step
 
 
 def test_each_phase_writes_inside_the_launch_it_was_given(backend, monkeypatch):

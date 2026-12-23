@@ -80,6 +80,8 @@ def main(argv=None) -> int:
                         help="last step to run (default: 6, the whole protocol)")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--n-jobs", type=int, default=None)
+    parser.add_argument("--run", type=Path, default=None,
+                        help="the launch folder for all of it (default: a new runs/<date>_<time>)")
     parser.add_argument("--dry-run", action="store_true", help="print the chain and start nothing")
     parser.add_argument("--yes", action="store_true",
                         help="answer the confirmation in advance, for an unattended launch")
@@ -90,12 +92,14 @@ def main(argv=None) -> int:
     banner(STEP, "the paper's protocol, end to end")
 
     jobs = args.n_jobs or default_jobs()
-    # Stamped once here, not inside each phase, and the folder itself is only made once something
-    # is actually going to run, so --dry-run leaves nothing behind.
-    stamp_now = stamp()
+    # Stamped once here, not inside each phase, and the folder itself is only made once something is
+    # actually going to run, so --dry-run leaves nothing behind. A caller that must know the folder
+    # before the chain starts — a script that scores the trained model afterwards — names it with
+    # --run instead of reading it back out of this output.
+    target = args.run or RUNS / stamp()
     planned = [row for row in CHAIN if row[0] <= args.until]
     print(f"   seed {args.seed} | {jobs} threads")
-    print(f"   everything of this launch goes under {RUNS / stamp_now}/")
+    print(f"   everything of this launch goes under {target}/")
     for number, label, module in planned:
         print(f"     {number}. {label}  (python -m app.training.{module})")
     if args.dry_run:
@@ -116,7 +120,8 @@ def main(argv=None) -> int:
 
     import importlib
 
-    launch = launch_dir(stamp_now)
+    launch = launch_dir(target.name) if target.parent == RUNS else target
+    launch.mkdir(parents=True, exist_ok=True)
     for number, label, module in planned:
         step = importlib.import_module(f"app.training.{module}")
         code = step.main(step_argv(module, args.seed, jobs, launch))
