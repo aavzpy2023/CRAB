@@ -294,7 +294,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     require_backend_cwd()
-    need_interpret_packages()
+    need_interpret_packages(("shap", "matplotlib"), "Step 11")
     banner(STEP, "SHAP figures for the paper")
 
     import matplotlib

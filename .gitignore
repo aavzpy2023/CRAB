@@ -249,13 +249,10 @@ backend/app/training/datasets/*
 # the provenance. A run whose winner has no booster export has to be revisited here.
 backend/app/training/runs/**/models/*.joblib
 
-# Step 10 writes one folder per explained run under runs/shap/. The per-row SHAP matrix is 12 MB
-# and is regenerated from the model and the table, and the figures there are a quick look at a
-# run, not the paper's (step 11 draws those). What stays tracked is shap_importance.csv and
-# shap_config.json, which are what the paper's figures cite.
+# Step 10 writes one folder per explained run under runs/shap/, and draws nothing: the figures
+# are step 11's alone. The per-row SHAP matrix is 12 MB and is regenerated from the model and the
+# table; shap_importance.csv and shap_config.json stay tracked, since the paper's figures cite them.
 backend/app/training/runs/shap/**/*.npz
-backend/app/training/runs/shap/**/*.pdf
-backend/app/training/runs/shap/**/*.png
 
 # Step 11 writes the paper's figures to backend/app/training/figures/<run name>/. The PDFs, the
 # .prov.json and the small importance CSV are tracked: they are what goes to the journal, what

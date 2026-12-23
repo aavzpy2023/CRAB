@@ -17,7 +17,13 @@ Only tree models can be explained this way. ``TreeExplainer`` is exact for them,
 need a sampling explainer, a different method with a different error, and the paper compares none of
 that. The step says so instead of silently switching.
 
-Needs the optional extras: ``pip install -e ".[interpret]"``.
+It draws nothing. The numbers go to ``runs/shap/<run name>/`` as ``shap_importance.csv``,
+``shap_values.npz`` and ``shap_config.json``, and step 11 draws the paper's figures from them.
+One figure in one place: the two steps used to produce their own version of the same plot, and
+nothing said which of the two a manuscript was citing.
+
+Needs ``shap``, the optional extra: ``pip install -e ".[interpret]"``. Not ``matplotlib``, which
+only step 11 uses, so a machine that trains and explains carries no plotting stack.
 
 Run it from ``backend/``::
 
@@ -50,13 +56,17 @@ EXPLAINABLE = ("xgboost", "random_forest")
 INSTALL_HINT = 'pip install -e ".[interpret]"'
 
 
-def need_interpret_packages() -> None:
-    """The plotting stack is an optional extra, so a clone that only trains does not carry it."""
+def need_interpret_packages(packages=("shap",), step: str = "Step 10") -> None:
+    """Refuse early when the optional extra is not installed, naming what to install.
+
+    Step 10 computes and needs ``shap`` alone; step 11 draws and asks for ``matplotlib`` too. A
+    machine that only trains and explains therefore never has to carry a plotting stack.
+    """
     import importlib.util
 
-    missing = [name for name in ("shap", "matplotlib") if not importlib.util.find_spec(name)]
+    missing = [name for name in packages if not importlib.util.find_spec(name)]
     if missing:
-        raise SystemExit(f"Step 10 needs: {', '.join(missing)}\nInstall them with: {INSTALL_HINT}")
+        raise SystemExit(f"{step} needs: {', '.join(missing)}\nInstall them with: {INSTALL_HINT}")
 
 
 def newest_run() -> Path:
@@ -176,28 +186,6 @@ def interaction_partners(values, X, features: List[str], seed: int, repeats: int
     return chosen, votes
 
 
-def draw(values, X, out: Path, ranked: List[str], top: int, partners: dict) -> None:
-    """The three figures the interpretability section uses: a quick look, not the paper's (step 11)."""
-    import matplotlib
-    matplotlib.use("Agg")  # no display on a training machine or over SSH
-    import matplotlib.pyplot as plt
-    import shap
-
-    def save(stem):
-        for suffix in (".pdf", ".png"):
-            plt.savefig(out / f"{stem}{suffix}", dpi=300, bbox_inches="tight")
-        plt.close("all")
-
-    shap.summary_plot(values, X, show=False, max_display=min(20, len(ranked)))
-    save("shap_summary")
-    shap.summary_plot(values, X, show=False, plot_type="bar", max_display=min(20, len(ranked)))
-    save("shap_bar")
-
-    for feature in ranked[:top]:
-        shap.dependence_plot(feature, values, X, interaction_index=partners[feature], show=False)
-        save(f"shap_dependence_{feature}")
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", help="finished run folder (default: the newest with models/)")
@@ -240,7 +228,6 @@ def main(argv=None) -> int:
     values = shap_matrix(model, X)
     ranked = write_importance(out / "shap_importance.csv", values, list(X.columns))
     partners, votes = interaction_partners(values, X, ranked[:args.top], args.seed)
-    draw(values, X, out, ranked, args.top, partners)
 
     import numpy as np
     # Plain string and integer arrays, never object arrays: the file must load with
