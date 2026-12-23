@@ -20,6 +20,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Step 10 only. Kept out of the core dependencies on purpose: training and serving the
+# model must not require a plotting stack, and shap pulls in a large tree of its own.
+interpret = [
+    "shap>=0.46",
+    "matplotlib>=3.8",
+]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.25.0",

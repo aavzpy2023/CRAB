@@ -52,6 +52,8 @@ MENU: List[Tuple[str, str, str]] = [
     ("7", "score the external validation set", "s07_validate_external"),
     ("8", "build a test FASTA from held-out species", "s08_build_heldout"),
     ("9", "count the datasets and write the counts to a text file", "s09_dataset_summary"),
+    ("10", "explain the winning model with SHAP", "s10_shap"),
+    ("11", "draw the paper's SHAP figures", "s11_shap_figures"),
     ("0", "run steps 2 to 6 in order", "s00_run_all"),
 ]
 
@@ -86,6 +88,17 @@ def ask_arguments(module: str) -> List[str]:
                  "--n-per-class", ask("Records per class in the small file", "60")]
     if module == "s09_dataset_summary":
         argv += ["--coding", ask("Coding FASTA to count", "app/training/datasets/cRNA_full.fasta")]
+    if module == "s10_shap":
+        argv += ["--run", ask("Run folder whose winning model to explain", "")]
+        sample = ask("Rows to explain (empty for all; a full-data run needs a sample)", "")
+        if sample:
+            argv += ["--sample", sample]
+    if module == "s11_shap_figures":
+        from app.training.s11_shap_figures import DEFAULT_PALETTE, PALETTES
+        argv += ["--run", ask("Run folder whose SHAP values to draw", ""),
+                 "--venue", ask("Journal, for the column width (default is 85 mm)", "default"),
+                 "--palette", ask_choice("Colour scale ('all' draws one set per palette to compare)",
+                                         DEFAULT_PALETTE, (*sorted(PALETTES), "all"))]
     return argv
 
 

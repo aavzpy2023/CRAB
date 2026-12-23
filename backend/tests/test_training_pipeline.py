@@ -532,8 +532,8 @@ def test_every_step_says_how_to_launch_it_when_run_as_a_file():
     import sys
     from pathlib import Path
 
-    steps = sorted(Path("app/training").glob("s0*.py")) + [Path("app/training/run.py")]
-    assert len(steps) >= 12, "steps not found: run this from backend/"
+    steps = sorted(Path("app/training").glob("s[0-9]*.py")) + [Path("app/training/run.py")]
+    assert len(steps) >= 15, "steps not found: run this from backend/"
     for step in steps:
         done = subprocess.run([sys.executable, str(step)], capture_output=True, text=True, timeout=60)
         assert done.returncode != 0, step.name

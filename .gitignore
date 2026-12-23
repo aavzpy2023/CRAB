@@ -249,6 +249,21 @@ backend/app/training/datasets/*
 # the provenance. A run whose winner has no booster export has to be revisited here.
 backend/app/training/runs/**/models/*.joblib
 
+# Step 10's own output: the per-row SHAP matrix is 12 MB and is regenerated from the model and
+# the table, and its figures are a quick look at a run, not the paper's. What stays tracked is
+# shap_importance.csv and shap_config.json, which are what the paper's figures cite.
+backend/app/training/runs/**/shap/*.npz
+backend/app/training/runs/**/shap/*.pdf
+backend/app/training/runs/**/shap/*.png
+
+# Step 11 writes the paper's figures to backend/app/training/figures/. The PDFs and their
+# .prov.json are tracked: they are what goes to the journal and what ties each figure to the run
+# that produced it. The PNGs beside them are previews, regenerated in one command.
+backend/app/training/figures/*.png
+# `--palette all` writes one set per colour scale here, to choose between them. Only the set in
+# figures/ itself is the manuscript's.
+backend/app/training/figures/palettes/
+
 # LibreOffice/OpenOffice lock files, created when a results CSV is opened in a viewer
 .~lock.*#
 

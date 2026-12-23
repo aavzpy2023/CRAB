@@ -1,0 +1,36 @@
+{
+  "figure": "fig_shap_summary.pdf",
+  "format": "pdf",
+  "created": "2026-12-23T15:06:04+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s11_shap_figures.py",
+  "git_commit": "c5b8d89b77b90e1607de0ec129adc1ad39492adf",
+  "inputs": [
+    {
+      "path": "app/training/runs/balanced_fit_20261222_1843/shap/shap_values.npz",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/balanced_fit_20261222_1843/shap/shap_values.npz",
+      "sha256": "cc9b94c93de41cb2b3e54ebbd40f99fc697488676db406b20238dd1ce064be9d",
+      "bytes": 11605373
+    },
+    {
+      "path": "app/training/runs/balanced_fit_20261222_1843/shap/shap_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/balanced_fit_20261222_1843/shap/shap_config.json",
+      "sha256": "ca77644eef929762a6090128c20565d8591621657e7b62518c2125a4c8a5dd68",
+      "bytes": 423
+    }
+  ],
+  "rows": "48,276 sequences, 20 of 64 features",
+  "seed": null,
+  "size": {
+    "width_mm": 104.4,
+    "height_mm": 108.0,
+    "venue": "default",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  },
+  "extra": {
+    "palette": "viridis"
+  }
+}
