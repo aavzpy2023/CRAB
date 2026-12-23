@@ -1,9 +1,10 @@
 {
-  "threshold": 0.546569037437439,
+  "threshold": 0.48886674642562866,
   "positive_class": "ncRNA",
   "score": "P(ncRNA), raw model output",
   "features": "64 codon relative frequencies, AAA..TTT",
-  "organism": "Bacteria",
-  "source": "model author's predictor_CRAB2_2.py; cutoff reported as a Youden index",
-  "note": "Not produced by app/training: the original training script is still missing."
+  "model": "xgboost",
+  "seed": 2027,
+  "source": "app/training run full_20261222_1850; cutoff maximises F1 on out-of-fold train predictions",
+  "organism": "Bacteria"
 }

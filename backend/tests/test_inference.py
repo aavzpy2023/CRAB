@@ -86,4 +86,5 @@ def test_the_cutoff_applied_is_the_one_the_model_declares(mock_model):
 def test_models_endpoint_reports_each_cutoff():
     body = client.get("/api/v1/models").json()
     assert "Bacteria" in body["models"]
-    assert body["thresholds"]["Bacteria"] == pytest.approx(0.546569037437439)
+    assert body["thresholds"]["Bacteria"] == pytest.approx(0.48886674642562866)
+    assert body["thresholds"]["old_Bacteria"] == pytest.approx(0.546569037437439)

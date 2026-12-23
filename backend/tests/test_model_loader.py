@@ -52,5 +52,5 @@ def test_broken_json_raises(tmp_path):
 def test_the_shipped_bacteria_model_declares_its_cutoff():
     """Regression: the deployed model must stay servable."""
     meta = load_metadata("app/models/Bacteria.pkl")
-    assert meta["threshold"] == pytest.approx(0.546569037437439)
+    assert meta["threshold"] == pytest.approx(0.48886674642562866)
     assert meta["positive_class"] == "ncRNA"
