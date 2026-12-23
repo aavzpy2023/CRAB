@@ -1,6 +1,0 @@
-coding_protein: kept 4254371, skipped 7 with characters outside ACGTUN {'K': 5, 'W': 2, 'R': 2, 'S': 1, 'Y': 1} and 0 shorter than 3 nt
-table built: {'rows': 4284567, 'rows_with_group': 4284567, 'groups': 1901, 'groups_in_both_classes': 1552}
-coding_protein: kept 4254371, EXCLUDED 7 with characters outside ACGTUN {'K': 5, 'W': 2, 'S': 1, 'Y': 1, 'R': 2} and 0 shorter than 3 nt
-species: {'groups': 1901, 'min_n': 10, 'eligible_groups': 835, 'single_class_groups': 349, 'sequences_per_group': {'min': 1, 'median': 1099.0, 'max': 56145}, 'largest_group_share': 0.013104007942926321}
-  model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall     f1    mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
-xgboost 0.9579      0.003            0.0004                0.5    0.9963      0.661  0.9858 0.7914 0.8057   0.9997  0.9863             0.9742          0.9495      0.9617            0.4426         0.9934     0.6124          False
