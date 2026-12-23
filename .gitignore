@@ -235,6 +235,12 @@ node_modules/
 backend/app/training/datasets/*
 !backend/app/training/datasets/.gitkeep
 
+# Fitted estimators of a run: a losing model is never published and the winner is
+# kept as its exportable booster (models/*_booster.pkl). The cutoff sidecars, the
+# search results under tuning/ and every CSV/JSON of a run stay tracked: those are
+# the provenance. A run whose winner has no booster export has to be revisited here.
+backend/app/training/runs/**/models/*.joblib
+
 # LibreOffice/OpenOffice lock files, created when a results CSV is opened in a viewer
 .~lock.*#
 
