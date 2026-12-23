@@ -44,6 +44,16 @@ def run(command: List[str], cwd: Optional[Path] = None, env: Optional[Dict] = No
         raise SystemExit(f"coding tools: {command[0]} failed ({result.returncode})\n{result.stderr[-2000:]}")
 
 
+def cpat_environment(cpat_home: Path) -> Dict:
+    """CPAT's own folder first on PATH, because it shells out to Rscript through ``/bin/sh``.
+
+    Calling the programs by absolute path is not enough: ``make_logitModel`` writes an R script and
+    runs it with ``Rscript``, looked up on PATH. An R installed beside CPAT in the same environment
+    is therefore invisible unless that environment's bin is on PATH.
+    """
+    return {**os.environ, "PATH": f"{cpat_home}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+
 def build_cpat_model(coding: Path, noncoding: Path, prefix: Path, cpat_home: Path) -> Tuple[Path, Path]:
     """CPAT's hexamer table and logistic model, built from our own collections.
 
@@ -53,14 +63,25 @@ def build_cpat_model(coding: Path, noncoding: Path, prefix: Path, cpat_home: Pat
     hexamer = prefix.with_suffix(".hexamer.tsv")
     make_hexamer = tool_binary("make_hexamer_tab", cpat_home, "pip install CPAT")
     make_logit = tool_binary("make_logitModel", cpat_home, "pip install CPAT")
+    env = cpat_environment(cpat_home)
     with hexamer.open("w", encoding="utf-8") as handle:
         result = subprocess.run([str(make_hexamer), "-c", str(coding), "-n", str(noncoding)],
-                                stdout=handle, stderr=subprocess.PIPE, text=True)
+                                stdout=handle, stderr=subprocess.PIPE, text=True, env=env)
     if result.returncode != 0:
         raise SystemExit(f"coding tools: make_hexamer_tab failed\n{result.stderr[-2000:]}")
     run([str(make_logit), "-x", str(hexamer), "-c", str(coding), "-n", str(noncoding),
-         "-o", str(prefix)])
-    return hexamer, prefix.with_suffix(".logit.RData")
+         "-o", str(prefix)], env=env)
+    logit = prefix.with_suffix(".logit.RData")
+    if not logit.is_file():
+        # Measured on a second machine, 2026-12-23: with no Rscript on PATH, make_logitModel prints
+        # "The logistic regression model is saved as <prefix>.logit.RData", writes nothing and exits
+        # 0. The failure then surfaces several minutes later, inside cpat, as a missing ORF table.
+        raise SystemExit(
+            f"coding tools: make_logitModel exited 0 but wrote no model at {logit}.\n"
+            "    CPAT fits that model in R and does not fail when Rscript is missing: it reports\n"
+            "    success either way. Install R where CPAT can see it on PATH, for example\n"
+            "    conda install -c conda-forge r-base, and check with: Rscript --version")
+    return hexamer, logit
 
 
 def cpat_scores(fasta: Path, hexamer: Path, logit: Path, prefix: Path, cpat_home: Path) -> pd.Series:
@@ -73,7 +94,8 @@ def cpat_scores(fasta: Path, hexamer: Path, logit: Path, prefix: Path, cpat_home
     what the co-author's own tables did, since her counts add up to every sequence.
     """
     cpat = tool_binary("cpat", cpat_home, "pip install CPAT (and install R)")
-    run([str(cpat), "-x", str(hexamer), "-d", str(logit), "-g", str(fasta), "-o", str(prefix)])
+    run([str(cpat), "-x", str(hexamer), "-d", str(logit), "-g", str(fasta), "-o", str(prefix)],
+        env=cpat_environment(cpat_home))
     return parse_cpat(prefix)
 
 

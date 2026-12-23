@@ -1,0 +1,49 @@
+{
+  "organism": "Homo_sapiens.GRCh38",
+  "release": "Ensembl 115 (GRCh38)",
+  "sources": {
+    "ncRNA": {
+      "file": "/tmp/claude-1000/s/586321787301/scratchpad/ensembl115_human/Homo_sapiens.GRCh38.ncrna.fa",
+      "bytes": 246460113,
+      "records_in_file": 203749,
+      "kept": 203749,
+      "skipped": 0,
+      "skipped_invalid": 0,
+      "skipped_short": 0
+    },
+    "coding_protein": {
+      "file": "/tmp/claude-1000/s/586321787301/scratchpad/ensembl115_human/Homo_sapiens.GRCh38.cds.all.fa",
+      "bytes": 418654972,
+      "records_in_file": 245535,
+      "kept": 245535,
+      "skipped": 0,
+      "skipped_invalid": 0,
+      "skipped_short": 0
+    }
+  },
+  "sequences": 449284,
+  "n_ncRNA": 203749,
+  "n_coding": 245535,
+  "ncRNA_share": 0.4535,
+  "tools": {
+    "CRAB": {
+      "model": "app/training/runs/full_20261222_1850/models/xgboost.joblib",
+      "cutoff": 0.48886674642562866,
+      "cutoff_origin": "bacterial out-of-fold, unchanged"
+    },
+    "CPAT": {
+      "sequences": 60344,
+      "cutoff": 0.411,
+      "cutoff_from": {
+        "folds": 10,
+        "seed": 2027,
+        "grouped_by": "species",
+        "out_of_fold": "/tmp/claude-1000/s/586321787301/scratchpad/s13_out/human/cpat_out_of_fold.csv"
+      }
+    },
+    "CPC2": {
+      "model": "as distributed, pre-built",
+      "home": "/home/andreyvz/.local/share/crab-tools/cpc2-src/CPC2_standalone-1.0.1"
+    }
+  }
+}

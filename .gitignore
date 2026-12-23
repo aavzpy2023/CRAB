@@ -270,3 +270,13 @@ backend/app/training/figures/**/palettes/
 
 # Our own review and audit work: written for us, not part of the published project
 peer_review_myself/
+
+# Steps 12 and 13 hand CPAT and CPC2 their own input and read back their own output, under
+# tools/ and human/ of the run they were given. Those two folders are the tools' working space,
+# not the project's record: 389 MB for the bacterial external set and 1.4 GB for the human one,
+# the single scored FASTA alone being 532 MB. Everything in them is rebuilt by rerunning the
+# step at the declared seed. What stays tracked is what the paper quotes and what ties a number
+# to its run: external_comparison.csv, human_comparison.csv and their *_meta.json, which carry
+# each tool's model, cutoff and the counts of every source file.
+backend/app/training/runs/**/tools/
+backend/app/training/runs/**/human/

@@ -189,3 +189,35 @@ def test_the_cutoff_comes_from_folds_no_model_of_which_saw_the_species(tmp_path,
     assert how == {"folds": 3, "seed": 7, "grouped_by": "species",
                    "out_of_fold": str(work / "cpat_out_of_fold.csv")}
     assert not list(work.glob("cpat_fold*")), "the per-fold sequence files were left behind"
+
+
+def test_cpat_without_r_is_caught_where_it_happens_and_not_minutes_later(tmp_path, monkeypatch):
+    """CPAT reports success with no R and writes no model; the step must not believe it.
+
+    Measured on a machine with R absent from PATH: ``make_logitModel`` prints "The logistic
+    regression model is saved as <prefix>.logit.RData", creates nothing and exits 0. Trusting the
+    exit code means the run carries on, spends ten folds of cross-validation and only then fails
+    inside ``cpat``, on a missing ORF table that names neither the cause nor the cure.
+    """
+    import app.training.modules.coding_tools as ct
+
+    coding, noncoding = tmp_path / "c.fa", tmp_path / "n.fa"
+    coding.write_text(f">C1\n{CODING}\n")
+    noncoding.write_text(f">N1\n{NCRNA}\n")
+    monkeypatch.setattr(ct, "tool_binary", lambda name, home, hint: tmp_path / name)
+    monkeypatch.setattr(ct.subprocess, "run",
+                        lambda *a, **k: type("R", (), {"returncode": 0, "stderr": ""})())
+    monkeypatch.setattr(ct, "run", lambda command, cwd=None, env=None: None)  # exits 0, writes nothing
+
+    with pytest.raises(SystemExit, match="exited 0 but wrote no model"):
+        ct.build_cpat_model(coding, noncoding, tmp_path / "bacterial", tmp_path / "bin")
+
+
+def test_cpat_is_given_its_own_folder_on_path_so_it_can_find_rscript(tmp_path):
+    """An R installed beside CPAT is invisible to it unless that folder is on PATH."""
+    import app.training.modules.coding_tools as ct
+
+    env = ct.cpat_environment(tmp_path / "envs" / "crabtools" / "bin")
+
+    assert env["PATH"].split(":")[0] == str(tmp_path / "envs" / "crabtools" / "bin")
+    assert len(env["PATH"].split(":")) > 1  # the inherited PATH is kept behind it
