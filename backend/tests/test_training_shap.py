@@ -272,19 +272,16 @@ def test_the_table_of_figure_c_carries_the_partner_of_each_panel(tmp_path):
         assert rows["frequency"].to_numpy() == pytest.approx(X[panel].to_numpy())
 
 
-def test_each_run_and_each_venue_gets_its_own_folder():
+def test_each_run_and_each_venue_gets_its_own_folder(tmp_path):
     """Two runs drawn into one folder would overwrite each other without a word of warning."""
-    from pathlib import Path
-
     from app.training.s11_shap_figures import output_folder
 
-    base = Path("app/training/figures")
-    paper = output_folder(base, "balanced_fit_20261222_1843", "default")
-    other = output_folder(base, "full_20261222_1850", "default")
-    document = output_folder(base, "balanced_fit_20261222_1843", "gdocs")
-    assert paper == base / "balanced_fit_20261222_1843"
-    assert paper != other
-    assert document == paper / "gdocs"  # beside the paper's set, never on top of it
+    one, other = tmp_path / "balanced_fit_20261222_1843", tmp_path / "full_20261222_1850"
+    paper = output_folder(one, "default")
+    document = output_folder(one, "gdocs")
+    assert paper == one / "s11"              # inside the run, with the rest of what it produced
+    assert paper != output_folder(other, "default")
+    assert document == paper / "gdocs"       # beside the paper's set, never on top of it
 
 
 def test_the_interaction_partner_is_the_majority_of_seeded_draws(monkeypatch):
@@ -312,10 +309,10 @@ def test_the_interaction_partner_is_the_majority_of_seeded_draws(monkeypatch):
     assert len(calls) == 5
 
 
-def test_the_shap_output_sits_beside_the_runs_and_is_never_taken_for_one(tmp_path):
-    """runs/shap/<run>/ gathers every explanation, and must not itself look like a run."""
+def test_the_shap_output_sits_inside_its_run_and_is_never_taken_for_one(tmp_path):
+    """<run>/s10/ keeps the explanation with the run it describes, without looking like a run."""
     run, _, _ = make_run(tmp_path)
     folder = write_shap(run, train_rows(run))
-    assert folder == run.parent / "shap" / run.name
+    assert folder == run / "s10"
     assert not (folder / "run_config.json").exists()  # finished_runs() would otherwise return it
     assert load_shap(run)[2]["model"] == "xgboost"  # and step 11 finds it there

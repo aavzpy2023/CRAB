@@ -54,7 +54,8 @@ try:
     from app.training.modules.dataset import (FEATURE_COLUMNS, iter_clean_records, new_parse_stats,
                                               read_exclusions)
     from app.training.modules.evaluation import decision_scores, external_metrics
-    from app.training.modules.steps import DATA, RUNS, banner, need_file, require_backend_cwd
+    from app.training.modules.steps import (DATA, RUNS, banner, need_file, require_backend_cwd,
+                                            step_dir)
     from app.training.s12_compare_tools_cpc2_cpat import training_fasta
     from app.utils.feature_extraction import extract_3mers
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
@@ -167,7 +168,8 @@ def main(argv=None) -> int:
     parser.add_argument("--model", type=Path, default=None,
                         help="score with this model instead of a run's (its .json sidecar must "
                              "sit beside it, since the cutoff is never guessed)")
-    parser.add_argument("--out", type=Path, default=None, help="where the table is written")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="where the table is written (default: <run>/s13)")
     parser.add_argument("--work", type=Path, default=None, help="scratch for the tools' own files")
     parser.add_argument("--only", choices=TOOLS, default=None, help="run a single tool")
     parser.add_argument("--train-ncrna", type=Path, default=DATA / "ncRNA.fasta",
@@ -192,7 +194,7 @@ def main(argv=None) -> int:
     require_backend_cwd()
     banner(STEP, f"CRAB, CPAT and CPC2 on {ORGANISM}")
 
-    out = args.out or (args.run if args.run else RUNS)
+    out = args.out or (step_dir(args.run, STEP) if args.run else RUNS)
     out.mkdir(parents=True, exist_ok=True)
     work = args.work or (out / "human")
     work.mkdir(parents=True, exist_ok=True)

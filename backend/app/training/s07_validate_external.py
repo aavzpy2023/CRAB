@@ -32,7 +32,8 @@ import pandas as pd
 try:
     from app.training.modules.dataset import FEATURE_COLUMNS, binomial, iter_clean_records, new_parse_stats
     from app.training.s01_audit_external_set import CODING_GLOB, CODING_SUBDIR, NCRNA_GLOB
-    from app.training.modules.steps import DATA, banner, check_packages, require_backend_cwd
+    from app.training.modules.steps import (DATA, banner, check_packages, require_backend_cwd,
+                                            step_dir)
     from app.utils.feature_extraction import extract_3mers
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
@@ -167,7 +168,8 @@ def main(argv=None) -> int:
               f"({row['n_ncRNA']} ncRNA / {row['n_coding']} coding)")
 
     table = pd.DataFrame(rows)
-    out = args.out or ((args.run / "external_validation.csv") if args.run else Path("external_validation.csv"))
+    out = args.out or ((step_dir(args.run, STEP) / "external_validation.csv") if args.run
+                       else Path("external_validation.csv"))
     table.to_csv(out, index=False)
     print(f"\n   wrote {out}")
 
@@ -177,7 +179,7 @@ def main(argv=None) -> int:
     print(f"\n   overall mean F1 {table.f1.mean():.4f} | mean MCC {table.mcc.mean():.4f}")
     print("   CPAT and CPC2 keep their published columns; only CRAB's is recomputed here.")
     if args.run:
-        (args.run / "external_validation_meta.json").write_text(json.dumps(
+        (step_dir(args.run, STEP) / "external_validation_meta.json").write_text(json.dumps(
             {"model": str(model_path), "threshold": threshold, "external_dir": str(args.external_dir),
              "species": len(table), "positive_class": "ncRNA"}, indent=2))
     return 0

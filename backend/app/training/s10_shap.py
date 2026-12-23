@@ -39,7 +39,8 @@ try:
     from app.training import DEFAULT_SEED
     from app.training.modules.dataset import FEATURE_COLUMNS, load_table, train_test_indices
     from app.training.modules.pipeline import data_fingerprint, select_winner
-    from app.training.modules.steps import banner, finished_runs, need_file, require_backend_cwd
+    from app.training.modules.steps import (banner, finished_runs, need_file,
+                                            require_backend_cwd, step_dir)
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -79,16 +80,14 @@ def newest_run() -> Path:
 
 
 def shap_folder(run: Path) -> Path:
-    """Where a run's SHAP output lives: ``runs/shap/<run name>/``.
+    """Where a run's SHAP output lives: ``<run>/s10/``.
 
-    Beside the runs rather than inside one, so that every explanation this project has produced is
-    in one place and a reviewer can see at a glance which runs were explained, instead of opening
-    each run to find out. The folder is named after the run, which is what ties the two together;
-    `run_config.json` is not duplicated here, since the run it names is one directory away.
-
-    It is not itself a run: it has no ``run_config.json``, so ``finished_runs`` never returns it.
+    Inside the run and not beside it, so that one timestamped folder holds every number that run
+    produced and nothing from any other (user decision, 2026-12-23). It carries no
+    ``run_config.json`` of its own — the run it belongs to is one directory up — so
+    ``finished_runs`` never mistakes it for a run.
     """
-    return run.parent / "shap" / run.name
+    return step_dir(run, STEP)
 
 
 def model_path(run: Path, name: str) -> Path:

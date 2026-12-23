@@ -39,7 +39,7 @@ import pandas as pd
 try:
     from app.training.modules.dataset import (FEATURE_COLUMNS, iter_clean_records, new_parse_stats)
     from app.training.modules.evaluation import decision_scores
-    from app.training.modules.steps import banner, need_file
+    from app.training.modules.steps import banner, need_file, step_dir
     from app.training.s07_validate_external import find_model
     from app.training.s14_1_rfam_benchmark import BENCHMARK_DIR, RFAM_DIR, digest, read_regions
     from app.utils.feature_extraction import extract_3mers
@@ -60,6 +60,7 @@ RETAINED = BENCHMARK_DIR / "Rfam_sin_similitud90.fa"
 REGIONS = BENCHMARK_DIR / "regiones_bacteria_benchmark.tsv"
 FAMILIES_IN_TRAINING = BENCHMARK_DIR / "resultados_independencia" / "familias_entrenamiento.csv"
 
+# Only for a bare --model, which belongs to no run; with --run the output goes to <run>/s14.
 OUT_DIR = Path("app/training/runs/rfam")
 
 WHOLE_SET = "benchmark"
@@ -142,7 +143,7 @@ def main(argv=None) -> int:
         need_file(path, f"the Rfam artefacts live in {RFAM_DIR}")
 
     model_path, threshold = find_model(args.run, args.model)
-    out_dir = args.out or OUT_DIR / (args.run.name if args.run else model_path.stem)
+    out_dir = args.out or (step_dir(args.run, STEP) if args.run else OUT_DIR / model_path.stem)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     table = read_regions(args.regions)

@@ -94,6 +94,20 @@ def finished_runs(pattern: str) -> List[Path]:
     return sorted(found, reverse=True)
 
 
+def step_dir(run: Path, step: str) -> Path:
+    """Where one step of one run writes: ``<run>/<step>/``, created if needed.
+
+    A run folder is named for when it started and holds nothing but that run, one subfolder per
+    step. The numbers a section quotes therefore sit together under one timestamp, instead of being
+    spread over sibling folders whose contents nothing ties to the same run (user decision,
+    2026-12-23). The run's own identity — ``run_config.json``, ``results.csv``, ``models/`` — stays
+    at its root, so ``finished_runs`` is unaffected and a step folder is never mistaken for a run.
+    """
+    folder = run / step
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 class _Tee:
     """Write to the terminal and to the log at once, so a long run is watchable and recorded."""
 

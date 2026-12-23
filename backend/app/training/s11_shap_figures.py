@@ -39,7 +39,7 @@ from pathlib import Path
 
 try:
     from app.training.modules import paper_style as ps
-    from app.training.modules.steps import banner, need_file, require_backend_cwd
+    from app.training.modules.steps import banner, need_file, require_backend_cwd, step_dir
     from app.training.s10_shap import (EXPLAINABLE, need_interpret_packages, newest_run,
                                        rows_of_the_fit, shap_folder)
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
@@ -53,7 +53,6 @@ except ModuleNotFoundError as exc:  # most likely launched as a file instead of 
     ) from exc
 
 STEP = "s11"
-FIGURES = Path("app/training/figures")
 
 #: Scales offered for the colour, which carries one trinucleotide's frequency from low to high.
 #: That is a sequential quantity with no meaningful middle, so the sequential maps come first:
@@ -170,15 +169,16 @@ def load_shap(run: Path):
     return values, X, config
 
 
-def output_folder(base: Path, run_name: str, venue: str) -> Path:
-    """Where one run's figures go: ``<base>/<run>``, and ``<base>/<run>/<venue>`` off the default.
+def output_folder(run: Path, venue: str, base: Path = None) -> Path:
+    """Where one run's figures go: ``<run>/s11``, and ``<run>/s11/<venue>`` off the default.
 
-    One folder per run, so drawing a second run never overwrites the first in silence and the path
-    itself says which run a figure describes. A venue other than the default keeps its own
-    subfolder because the same figures at another width are a second rendering, not a replacement:
-    the manuscript circulated as a document and the journal's submission may need both at once.
+    Inside the run, so that one timestamped folder holds everything that run produced and drawing a
+    second run never overwrites the first. A venue other than the default keeps its own subfolder
+    because the same figures at another width are a second rendering, not a replacement: the
+    manuscript circulated as a document and the journal's submission may need both at once.
+    ``base`` overrides the location for ``--out``, keeping the venue rule.
     """
-    folder = base / run_name
+    folder = base if base is not None else step_dir(run, STEP)
     return folder if venue == "default" else folder / venue
 
 
@@ -377,14 +377,14 @@ def figure_abc(values, X, out: Path, sources, config, max_display: int, venue: s
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", help="run whose SHAP output to draw from (default: the newest)")
-    parser.add_argument("--out", default=str(FIGURES), help=f"where to write (default: {FIGURES})")
+    parser.add_argument("--out", default=None, help="where to write (default: <run>/s11)")
     parser.add_argument("--venue", default="default", choices=sorted(ps.VENUES),
                         help="journal, for the column width (default: 85 mm single column)")
     parser.add_argument("--max-display", type=int, default=20,
                         help="trinucleotides shown in figures A and B (default 20 of 64)")
     parser.add_argument("--palette", default=DEFAULT_PALETTE, choices=[*sorted(PALETTES), "all"],
                         help=f"colour scale for the feature values (default {DEFAULT_PALETTE}); "
-                             f"'all' draws every one into {FIGURES}/palettes/<name>/ to compare")
+                             "'all' draws every one into <run>/s11/palettes/<name>/ to compare")
     parser.add_argument("--only", choices=("a", "b", "c", "abc"),
                         help="draw one figure instead of all four ('abc' is the combined one)")
     args = parser.parse_args(argv)
@@ -401,7 +401,7 @@ def main(argv=None) -> int:
     if config.get("model") not in EXPLAINABLE:
         raise SystemExit(f"{shap_folder(run)} was written for {config.get('model')}, "
                          "which has no figures here")
-    out = output_folder(Path(args.out), run.name, args.venue)
+    out = output_folder(run, args.venue, Path(args.out) if args.out else None)
     sources = [str(shap_folder(run) / "shap_values.npz"), str(shap_folder(run) / "shap_config.json")]
     print(f"   {run.name}: {config['model']} on {len(values):,} rows, {values.shape[1]} features")
 

@@ -34,7 +34,8 @@ from typing import Iterable, List, Optional, Set
 
 try:
     from app.training.modules.dataset import assembly_from_header, binomial, is_excluded, read_exclusions
-    from app.training.modules.steps import DATA, RUNS, banner, need_file, require_backend_cwd, stamp
+    from app.training.modules.steps import (DATA, RUNS, banner, need_file, require_backend_cwd,
+                                            stamp, step_dir)
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -231,7 +232,9 @@ def main(argv=None) -> int:
                         help="file of GCA accessions to look for in every source")
     parser.add_argument("--no-fasta", action="store_true",
                         help="summarise only the folders given with --dir")
-    parser.add_argument("--out", help="where to write the report (default: runs/dataset_summary_<stamp>.txt)")
+    parser.add_argument("--run", help="a run folder, to keep the report with that run's other "
+                                      "output in <run>/s09/")
+    parser.add_argument("--out", help="where to write the report (default: <run>/s09/, or runs/dataset_summary_<stamp>.txt)")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -270,7 +273,12 @@ def main(argv=None) -> int:
     if args.check_gca:
         report += check_lines(need_file(Path(args.check_gca)), tallies) + [""]
 
-    out = Path(args.out) if args.out else RUNS / f"dataset_summary_{stamp()}.txt"
+    if args.out:
+        out = Path(args.out)
+    elif args.run:
+        out = step_dir(Path(args.run), STEP) / "dataset_summary.txt"
+    else:
+        out = RUNS / f"dataset_summary_{stamp()}.txt"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(report) + "\n", encoding="utf-8")
     print("\n".join(report))

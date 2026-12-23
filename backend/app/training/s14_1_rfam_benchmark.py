@@ -44,7 +44,7 @@ from typing import Dict, List, Set
 import pandas as pd
 
 try:
-    from app.training.modules.steps import banner, need_file
+    from app.training.modules.steps import banner, need_file, step_dir
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -172,7 +172,11 @@ def main(argv=None) -> int:
     parser.add_argument("--excluded", type=Path, default=EXCLUDED)
     parser.add_argument("--retained", type=Path, default=RETAINED,
                         help="optional cross-check: the FASTA left after the exclusion")
-    parser.add_argument("--out", type=Path, default=OUT_DIR)
+    parser.add_argument("--run", type=Path, default=None,
+                        help="a run folder, to keep the counts with that run's other output "
+                             "in <run>/s14_1/")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="where to write (default: <run>/s14_1, or {OUT_DIR})")
     args = parser.parse_args(argv)
 
     banner(STEP, "the Rfam validation set, counted per RNA category")
@@ -194,8 +198,9 @@ def main(argv=None) -> int:
 
     frame = counts_per_class(table, kept, excluded)
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    counts_path = args.out / "rfam_benchmark_counts.csv"
+    out = args.out or (step_dir(args.run, STEP) if args.run else OUT_DIR)
+    out.mkdir(parents=True, exist_ok=True)
+    counts_path = out / "rfam_benchmark_counts.csv"
     frame.to_csv(counts_path, index=False, quoting=csv.QUOTE_MINIMAL)
 
     meta = {
@@ -231,7 +236,7 @@ def main(argv=None) -> int:
                 f"the exclusion list is {len(expected)}. Two of the three files disagree, so the "
                 "chain the section describes cannot be reported as it stands.")
 
-    meta_path = args.out / "rfam_benchmark_meta.json"
+    meta_path = out / "rfam_benchmark_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2) + "\n")
 
     print(frame.to_string(index=False))
