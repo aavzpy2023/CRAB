@@ -128,3 +128,63 @@ def test_cpat_is_retrained_on_the_collections_with_the_exclusions_applied(tmp_pa
     assert set(records["kind"]) == {"coding", "noncoding"}
     assert "Bacillus_subtilis" not in set(records["species"])
     assert records["id"].is_unique
+
+
+def test_the_cutoff_comes_from_folds_no_model_of_which_saw_the_species(tmp_path, monkeypatch):
+    """CPAT's cutoff decides its F1, so it must rest on sequences the fitted model has not seen.
+
+    Grouping by species is the point: a cutoff read off a held-out fold that still shares a species
+    with the training half would be read off sequences the model has effectively already seen.
+    """
+    import app.training.s12_compare_tools as s12
+
+    species = [f"Species_{n}" for n in range(6)]
+    rows, sequences = [], {}
+    for index, name in enumerate(species):
+        for kind in ("coding", "noncoding"):
+            for repeat in range(4):
+                identifier = generated_id(len(rows) + 1, kind == "noncoding")
+                rows.append({"id": identifier, "kind": kind, "species": name})
+                sequences[identifier] = CODING if kind == "coding" else NCRNA
+    records = pd.DataFrame(rows)
+    work = tmp_path / "work"
+    work.mkdir()
+    paths = {}
+    for kind in ("coding", "noncoding"):
+        paths[kind] = work / f"cpat_train_{kind}.fa"
+        block = records[records["kind"] == kind]["id"]
+        paths[kind].write_text("".join(f">{i}\n{sequences[i]}\n" for i in block))
+
+    of_species = dict(zip(records["id"], records["species"]))
+    seen = []
+
+    def fake_build(coding, noncoding, prefix, cpat_home):
+        trained = {of_species[line[1:]]
+                   for path in (coding, noncoding)
+                   for line in path.read_text().splitlines() if line.startswith(">")}
+        seen.append({"trained": trained})
+        return prefix.with_suffix(".hexamer.tsv"), prefix.with_suffix(".logit.RData")
+
+    def fake_scores(fasta, hexamer, logit, prefix, cpat_home):
+        held = [line[1:] for line in fasta.read_text().splitlines() if line.startswith(">")]
+        seen[-1]["held"] = {of_species[i] for i in held}
+        # Coding sequences score high, ncRNA low, so the crossing point is well defined.
+        return pd.Series([0.9 if i.endswith("C") else 0.1 for i in held], index=held)
+
+    monkeypatch.setattr(s12, "build_cpat_model", fake_build)
+    monkeypatch.setattr(s12, "cpat_scores", fake_scores)
+
+    cutoff, how = s12.cross_validated_cutoff(records, paths["coding"], paths["noncoding"],
+                                             work, tmp_path / "bin", folds=3, seed=7)
+
+    assert len(seen) == 3
+    for fold in seen:
+        assert not (fold["trained"] & fold["held"]), "a species was on both sides of a fold"
+    out_of_fold = pd.read_csv(work / "cpat_out_of_fold.csv")
+    assert len(out_of_fold) == len(records)  # every sequence scored exactly once, by one fold
+    assert out_of_fold["coding_prob"].notna().all()
+    assert set(out_of_fold["fold"]) == {1, 2, 3}
+    assert 0.1 <= cutoff <= 0.9
+    assert how == {"folds": 3, "seed": 7, "grouped_by": "species",
+                   "out_of_fold": str(work / "cpat_out_of_fold.csv")}
+    assert not list(work.glob("cpat_fold*")), "the per-fold sequence files were left behind"

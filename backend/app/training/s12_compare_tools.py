@@ -42,6 +42,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import StratifiedGroupKFold
 
 try:
     from app.training import DEFAULT_SEED
@@ -214,10 +215,11 @@ def cpc2_scores(fasta: Path, out_prefix: Path, cpc2_home: Path, python: str) -> 
 def equal_sensitivity_cutoff(y: np.ndarray, coding_prob: np.ndarray) -> float:
     """CPAT's own recipe for a cutoff: where sensitivity and specificity meet.
 
-    Its authors pick the coding-probability cutoff at the crossing point of the two curves rather
-    than the one maximising any single metric, so that is what is reproduced here, on the same
-    collections CPAT was fitted to. ``y`` is 1 for ncRNA, so sensitivity here is recall of the
-    coding class: a sequence is called coding when its probability is above the cutoff.
+    Its authors read the cutoff off a two-graph ROC, at the crossing point of the two curves rather
+    than at the maximum of any single metric; their published table gives one figure for both
+    sensitivity and specificity per species, which is only possible at that crossing. ``y`` is 1 for
+    ncRNA, so sensitivity here is recall of the coding class: a sequence is called coding when its
+    probability is above the cutoff.
     """
     coding, ncrna = (y == 0), (y == 1)
     if not coding.any() or not ncrna.any():
@@ -226,6 +228,66 @@ def equal_sensitivity_cutoff(y: np.ndarray, coding_prob: np.ndarray) -> float:
     gaps = [(abs((coding_prob[coding] > t).mean() - (coding_prob[ncrna] <= t).mean()), t)
             for t in grid]
     return float(min(gaps)[1])
+
+
+def _read_generated(path: Path) -> Dict[str, str]:
+    """The two-line records this step wrote itself, by identifier."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    headers, sequences = lines[0::2], lines[1::2]
+    if len(headers) != len(sequences) or not all(h.startswith(">") for h in headers):
+        raise SystemExit(f"{STEP}: {path} is not the one-line-per-sequence FASTA this step writes")
+    return dict(zip((h[1:] for h in headers), sequences))
+
+
+def cross_validated_cutoff(records: pd.DataFrame, coding: Path, noncoding: Path, work: Path,
+                           cpat_home: Path, folds: int, seed: int) -> Tuple[float, Dict]:
+    """CPAT's cutoff from out-of-fold probabilities, the way its authors derive theirs.
+
+    The cutoff decides CPAT's F1 and MCC, so taking it from the collections the model was just
+    fitted to would read it off predictions the model has already seen. CPAT's authors derive
+    theirs from a ten-fold cross-validation; the folds are grouped by species here, as CRAB's own
+    threshold is, which is the harder split and keeps the one number that is tuned per tool from
+    being tuned under two different rules.
+    """
+    sequences = {**_read_generated(coding), **_read_generated(noncoding)}
+    y = (records["kind"] == "noncoding").to_numpy().astype(int)
+    splitter = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=seed)
+    out_of_fold, membership = {}, {}
+    for number, (train, held) in enumerate(
+            splitter.split(records, y, groups=records["species"]), start=1):
+        fold = work / f"cpat_fold{number:02d}"
+        fold.mkdir(parents=True, exist_ok=True)
+        written = {}
+        for kind in ("coding", "noncoding"):
+            rows = records.iloc[train]
+            written[kind] = fold / f"train_{kind}.fa"
+            written[kind].write_text(
+                "".join(f">{name}\n{sequences[name]}\n" for name in rows[rows["kind"] == kind]["id"]),
+                encoding="utf-8")
+        held_fa = fold / "held_out.fa"
+        held_fa.write_text(
+            "".join(f">{name}\n{sequences[name]}\n" for name in records.iloc[held]["id"]),
+            encoding="utf-8")
+        hexamer, logit = build_cpat_model(written["coding"], written["noncoding"],
+                                          fold / "bacterial", cpat_home)
+        scored = cpat_scores(held_fa, hexamer, logit, fold / "held_out", cpat_home)
+        out_of_fold.update(scored.to_dict())
+        membership.update(dict.fromkeys(scored.index, number))
+        print(f"      fold {number}/{folds}: {len(train):,} trained on, {len(scored):,} held out, "
+              f"{records.iloc[held]['species'].nunique()} species")
+        # The sequences are reproducible from the seed; the probabilities are what the cutoff needs.
+        shutil.rmtree(fold, ignore_errors=True)
+
+    probabilities = pd.Series(out_of_fold).reindex(records["id"])
+    if probabilities.isna().any():
+        raise SystemExit(f"{STEP}: {int(probabilities.isna().sum())} training sequences came back "
+                         "from no fold, so the cutoff would rest on part of the collection")
+    frame = records.assign(fold=records["id"].map(membership).to_numpy(),
+                           coding_prob=probabilities.to_numpy())
+    frame.to_csv(work / "cpat_out_of_fold.csv", index=False)
+    cutoff = equal_sensitivity_cutoff(y, probabilities.to_numpy())
+    return cutoff, {"folds": folds, "seed": seed, "grouped_by": "species",
+                    "out_of_fold": str(work / "cpat_out_of_fold.csv")}
 
 
 def metrics_per_species(table: pd.DataFrame, ncrna_score: pd.Series, pred: pd.Series,
@@ -262,6 +324,9 @@ def main(argv=None) -> int:
                         help="interpreter for CPC2; it needs biopython and six")
     parser.add_argument("--cpat-cutoff", type=float, default=None,
                         help="coding-probability cutoff for a reused CPAT model")
+    parser.add_argument("--cpat-cutoff-folds", type=int, default=10,
+                        help="folds, grouped by species, whose held-out probabilities give CPAT's "
+                             "cutoff; 0 reads it off the training collections instead")
     parser.add_argument("--cpat-model", type=Path, default=None,
                         help="reuse a logit model instead of building one (its hexamer table must "
                              "sit beside it as <prefix>.hexamer.tsv)")
@@ -301,15 +366,23 @@ def main(argv=None) -> int:
                   f"{int((records.kind == 'coding').sum()):,} coding)")
             hexamer, logit = build_cpat_model(coding_fa, noncoding_fa, work / "bacterial",
                                               args.cpat_home)
-            train_scores = cpat_scores(_merged(coding_fa, noncoding_fa, work / "cpat_train.fa"),
-                                       hexamer, logit, work / "cpat_train", args.cpat_home)
-            train_y = np.array([1 if name.endswith("N") else 0 for name in train_scores.index])
-            cutoff = equal_sensitivity_cutoff(train_y, train_scores.to_numpy())
+            if args.cpat_cutoff_folds:
+                print(f"   deriving CPAT's cutoff from {args.cpat_cutoff_folds} folds grouped by "
+                      "species, so it rests on sequences its model has not seen")
+                cutoff, how = cross_validated_cutoff(records, coding_fa, noncoding_fa, work,
+                                                     args.cpat_home, args.cpat_cutoff_folds,
+                                                     DEFAULT_SEED)
+                how["rule"] = "sensitivity == specificity on out-of-fold coding probabilities"
+            else:
+                train_scores = cpat_scores(_merged(coding_fa, noncoding_fa, work / "cpat_train.fa"),
+                                           hexamer, logit, work / "cpat_train", args.cpat_home)
+                train_y = np.array([1 if n.endswith("N") else 0 for n in train_scores.index])
+                cutoff = equal_sensitivity_cutoff(train_y, train_scores.to_numpy())
+                how = {"rule": "sensitivity == specificity on the training collections"}
             trained_on = {"coding": str(coding_fa), "noncoding": str(noncoding_fa),
-                          "sequences": len(records), "cutoff": cutoff,
-                          "cutoff_rule": "sensitivity == specificity on the training collections"}
+                          "sequences": len(records), "cutoff": cutoff, "cutoff_from": how}
             print(f"   CPAT cutoff on coding probability: {cutoff:.4f} "
-                  f"(sensitivity meets specificity, its authors' rule)")
+                  f"({how['rule']}, its authors' two-graph ROC)")
 
         scores = cpat_scores(fasta, hexamer, logit, work / "cpat_external", args.cpat_home)
         cutoff = trained_on["cutoff"]
