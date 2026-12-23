@@ -10,10 +10,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from app.training.modules.coding_tools import (check_covered, equal_sensitivity_cutoff,
+                                               generated_id, parse_cpat)
 from app.training.modules.dataset import binomial
-from app.training.s12_compare_tools import (_check_covered, equal_sensitivity_cutoff,
-                                            external_sequences, generated_id, metrics_per_species,
-                                            parse_cpat, training_fasta)
+from app.training.s12_compare_tools_cpc2_cpat import (external_sequences, metrics_per_species,
+                                                      training_fasta)
 
 CODING = "ATG" + "GCA" * 30 + "TAA"
 NCRNA = "GGCATCATCATCATC" * 4
@@ -68,9 +69,9 @@ def test_a_tool_that_scored_fewer_sequences_is_refused(tmp_path):
     """A silent gap would make one column of the paper's table a different experiment."""
     _, table = external_sequences(external_set(tmp_path / "ext"), tmp_path / "work")
 
-    _check_covered(table["id"], table, "CPAT")  # complete: no complaint
+    check_covered(table["id"], table, "CPAT")  # complete: no complaint
     with pytest.raises(SystemExit, match="did not read the same set"):
-        _check_covered(table["id"][:-2], table, "CPAT")
+        check_covered(table["id"][:-2], table, "CPAT")
 
 
 def test_cpat_sequences_without_an_orf_are_scored_as_noncoding_not_dropped(tmp_path):
@@ -136,7 +137,7 @@ def test_the_cutoff_comes_from_folds_no_model_of_which_saw_the_species(tmp_path,
     Grouping by species is the point: a cutoff read off a held-out fold that still shares a species
     with the training half would be read off sequences the model has effectively already seen.
     """
-    import app.training.s12_compare_tools as s12
+    import app.training.modules.coding_tools as s12
 
     species = [f"Species_{n}" for n in range(6)]
     rows, sequences = [], {}

@@ -54,7 +54,8 @@ MENU: List[Tuple[str, str, str]] = [
     ("9", "count the datasets and write the counts to a text file", "s09_dataset_summary"),
     ("10", "explain the winning model with SHAP", "s10_shap"),
     ("11", "draw the paper's SHAP figures", "s11_shap_figures"),
-    ("12", "score the external set with CPAT and CPC2", "s12_compare_tools"),
+    ("12", "score the external set with CPAT and CPC2", "s12_compare_tools_cpc2_cpat"),
+    ("13", "score Homo sapiens with CRAB, CPAT and CPC2", "s13_transfer_human"),
     ("0", "run steps 2 to 6 in order", "s00_run_all"),
 ]
 
@@ -100,11 +101,20 @@ def ask_arguments(module: str) -> List[str]:
                  "--venue", ask("Journal, for the column width (default is 85 mm)", "default"),
                  "--palette", ask_choice("Colour scale ('all' draws one set per palette to compare)",
                                          DEFAULT_PALETTE, (*sorted(PALETTES), "all"))]
-    if module == "s12_compare_tools":
-        from app.training.s12_compare_tools import TOOLS
+    if module == "s12_compare_tools_cpc2_cpat":
+        from app.training.s12_compare_tools_cpc2_cpat import TOOLS
         argv += ["--run", ask("Run folder to write the comparison beside", "")]
         tool = ask_choice("Tool to run ('both' is the paper's table)", "both", ("both", *TOOLS))
         if tool != "both":
+            argv += ["--only", tool]
+    if module == "s13_transfer_human":
+        from app.training.s13_transfer_human import TOOLS as HUMAN_TOOLS
+        argv += ["--ncrna", ask("Homo_sapiens.GRCh38.ncrna.fa (decompressed)", ""),
+                 "--coding", ask("Homo_sapiens.GRCh38.cds.all.fa (decompressed)", ""),
+                 "--run", ask("Run folder whose model scores the CRAB column", "")]
+        tool = ask_choice("Tool to run ('all' is the paper's table)", "all",
+                          ("all", *HUMAN_TOOLS))
+        if tool != "all":
             argv += ["--only", tool]
     return argv
 
