@@ -540,3 +540,35 @@ def test_every_step_says_how_to_launch_it_when_run_as_a_file():
         message = done.stdout + done.stderr
         assert "Traceback" not in message, f"{step.name} raised instead of explaining:\n{message}"
         assert f"python -m app.training.{step.stem}" in message, f"{step.name} names another module"
+
+
+def test_the_bare_chain_command_starts_nothing_without_a_terminal():
+    """``s00_run_all`` with no arguments must not occupy the machine for hours on its own.
+
+    The command is short and easy to reach for while exploring, and step 6 writes a new run folder
+    and trains on 4.25 M sequences. With no terminal to ask, the only safe answer is to stop and say
+    how to launch it unattended.
+    """
+    from app.training import s00_run_all
+
+    with pytest.raises(SystemExit) as stopped:
+        s00_run_all.main([])
+    assert "--yes" in str(stopped.value)
+    assert s00_run_all.main(["--dry-run"]) == 0
+
+
+def test_declining_the_confirmation_imports_no_step(monkeypatch):
+    """Answering no must return before any step module is even imported."""
+    import importlib
+
+    from app.training import s00_run_all
+
+    monkeypatch.setattr(s00_run_all.sys, "stdin",
+                        type("Terminal", (), {"isatty": staticmethod(lambda: True)})())
+    monkeypatch.setattr(s00_run_all, "confirm", lambda *args, **kwargs: False)
+
+    def refuse(name, *args, **kwargs):
+        raise AssertionError(f"a declined chain imported {name}")
+
+    monkeypatch.setattr(importlib, "import_module", refuse)
+    assert s00_run_all.main([]) == 0

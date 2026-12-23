@@ -70,7 +70,8 @@ Every step also runs on its own, in this order. The numbers are the flow: `s03_1
 | 6 | `python -m app.training.s06_train_full` | train the winner on the whole dataset (long) |
 | 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species |
 | 8 | `python -m app.training.s08_build_heldout --run RUN_DIR` | build a test FASTA from the species that run never trained on |
-| 0 | `python -m app.training.s00_run_all [--until 5]` | steps 2 to 6 in order, stopping at the first failure |
+| 9 | `python -m app.training.s09_dataset_summary [--dir FOLDER] [--check-gca F]` | count sequences, assemblies, strains and species, and write them to a text file |
+| 0 | `python -m app.training.s00_run_all [--until 5] [--yes]` | steps 2 to 6 in order, stopping at the first failure; asks before starting, since step 6 takes hours (`--yes` for an unattended launch) |
 
 No step downloads anything. The large FASTA files are published on Zenodo; you fetch them once and
 pass their paths (`--coding`, `--ncRNA`), so they can live wherever you have room.

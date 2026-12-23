@@ -1,4 +1,4 @@
-"""Step 0 — run the whole protocol of the paper, in order, without asking anything.
+"""Step 0 — run the whole protocol of the paper, in order, after one confirmation.
 
 This is the one command that reproduces the experiment end to end:
 
@@ -16,17 +16,26 @@ Each step stops the chain if it fails, so step 6 can never start from a step 5 t
 Phase 2 is long: on a laptop, hours. Use ``--until 5`` to stop after the model comparison, which is
 what phase 1 of the paper needs, and leave phase 2 for a machine that can take it.
 
+Because of that cost, the chain prints what it is about to do and asks before starting any of it.
+The question is the only guard: the bare command is short, easy to reach for while exploring, and it
+would otherwise occupy the machine for hours and write a new run folder. ``--yes`` answers it in
+advance, which is what an unattended launch needs; with no terminal to ask, nothing starts.
+
 Run it from ``backend/``::
 
     python -m app.training.s00_run_all
     python -m app.training.s00_run_all --until 5      # stop before the full-data training
     python -m app.training.s00_run_all --dry-run
+    python -m app.training.s00_run_all --yes          # unattended: tmux, nohup, a script
 """
 import argparse
+import sys
 
 try:
     from app.training import DEFAULT_SEED
-    from app.training.modules.steps import banner, check_packages, default_jobs, require_backend_cwd
+    from app.training.modules.steps import (
+        banner, check_packages, confirm, default_jobs, require_backend_cwd,
+    )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -67,6 +76,8 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--n-jobs", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true", help="print the chain and start nothing")
+    parser.add_argument("--yes", action="store_true",
+                        help="answer the confirmation in advance, for an unattended launch")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -81,6 +92,18 @@ def main(argv=None) -> int:
     if args.dry_run:
         print("\n   (dry run: nothing started)")
         return 0
+
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise SystemExit(
+                "   Nothing started: there is no terminal to ask, and this chain takes hours.\n"
+                "   Add --yes to run it unattended (tmux, nohup, a script)."
+            )
+        last = planned[-1]
+        if not confirm(f"\n   Start it? {len(planned)} steps, ending at step {last[0]} "
+                       f"({last[1]}); step 6 alone takes hours", "no"):
+            print("   Nothing started.")
+            return 0
 
     import importlib
 
