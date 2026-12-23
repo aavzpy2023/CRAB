@@ -1,7 +1,7 @@
 {
   "figure": "fig_shap_dependence.pdf",
   "format": "pdf",
-  "created": "2026-12-23T15:40:37+00:00",
+  "created": "2026-12-23T17:39:53+00:00",
   "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s11_shap_figures.py",
   "git_commit": "51eac081aab19c8a130d8af89dc823647ae63b99",
   "inputs": [
@@ -36,6 +36,7 @@
       "TGA": "ATT",
       "ATG": "TGA"
     },
-    "palette": "viridis"
+    "palette": "viridis",
+    "unit": "log-odds"
   }
 }

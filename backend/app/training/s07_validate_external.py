@@ -1,10 +1,12 @@
 """Step 7 — score the external validation set with a trained model, species by species.
 
 This is what produces CRAB's column in the paper's External Validation section (named, not numbered:
-its number in the manuscript may move). For each species of the external set it gives the model's
-F1 and MCC on that species' own sequences, at the model's own declared cutoff. The positive class is
-ncRNA. CPAT's and CPC2's columns are not recomputed here; they come from those tools and are carried
-over unchanged.
+its number in the manuscript may move). For each species of the external set it gives, on that
+species' own sequences and at the model's own declared cutoff, every metric that section promises —
+accuracy, precision, recall, F1, MCC and AUC — together with the four confusion counts the
+supplementary table lists, so that table can be refilled from this file and nothing in it has to be
+recomputed by hand. The positive class is ncRNA. CPAT's and CPC2's columns are not recomputed here;
+they come from those tools and are carried over unchanged.
 
 Two groups of species are reported separately, and the separation is the point of the section: the
 ones the model never saw during training, and the ones it did. The gap between the two is the honest
@@ -74,8 +76,15 @@ def features_of(path: Path) -> tuple[pd.DataFrame, Dict]:
 
 
 def score_species(model, threshold: float, ncrna_file: Path, coding_file: Optional[Path]) -> Dict:
-    """Metrics of one species: its ncRNA are the positives, its coding sequences the negatives."""
-    from sklearn.metrics import f1_score, matthews_corrcoef, precision_score, recall_score
+    """Metrics of one species: its ncRNA are the positives, its coding sequences the negatives.
+
+    Everything the External Validation section promises is reported, and the four confusion counts
+    with it, so the supplementary table can be refilled from this file alone and every rate in it
+    can be rederived. ``auc`` is the only one that does not depend on the cutoff: it ranks the raw
+    scores, which is why a species can have a poor F1 and a near-perfect AUC at the same time.
+    """
+    from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, matthews_corrcoef,
+                                 precision_score, recall_score, roc_auc_score)
 
     from app.training.modules.evaluation import decision_scores
 
@@ -91,14 +100,22 @@ def score_species(model, threshold: float, ncrna_file: Path, coding_file: Option
 
     X = pd.concat(frames, ignore_index=True)
     y = np.concatenate(labels)
-    pred = (decision_scores(model, X) > threshold).astype(int)
+    scores = decision_scores(model, X)
+    pred = (scores > threshold).astype(int)
+    # labels=(0, 1) keeps the matrix 2x2 even for a species whose coding file is missing, so the
+    # four counts always mean the same thing and a reader can add them up.
+    tn, fp, fn, tp = confusion_matrix(y, pred, labels=(0, 1)).ravel()
+    both_classes = (y == 1).any() and (y == 0).any()
     return {
         "n_ncRNA": int((y == 1).sum()), "n_coding": int((y == 0).sum()),
-        "f1": f1_score(y, pred, zero_division=0),
-        "mcc": matthews_corrcoef(y, pred) if len(set(pred)) > 1 or len(set(y)) > 1 else 0.0,
+        "tp": int(tp), "fn": int(fn), "tn": int(tn), "fp": int(fp),
+        "accuracy": accuracy_score(y, pred),
         "precision": precision_score(y, pred, zero_division=0),
         "recall_ncRNA": recall_score(y, pred, zero_division=0),
         "recall_coding": float((pred[y == 0] == 0).mean()) if (y == 0).any() else np.nan,
+        "f1": f1_score(y, pred, zero_division=0),
+        "mcc": matthews_corrcoef(y, pred) if len(set(pred)) > 1 or len(set(y)) > 1 else 0.0,
+        "auc": roc_auc_score(y, scores) if both_classes else np.nan,
         "skipped": nc_stats["skipped_invalid"] + nc_stats["skipped_short"]
                    + cd_stats["skipped_invalid"] + cd_stats["skipped_short"],
     }
@@ -159,6 +176,7 @@ def main(argv=None) -> int:
         row["seen_in_training"] = species in trained_on if trained_on else None
         rows.append(row)
         print(f"     {species:34s} F1 {row['f1']:.4f}  MCC {row['mcc']:.4f}  "
+              f"acc {row['accuracy']:.4f}  AUC {row['auc']:.4f}  "
               f"({row['n_ncRNA']} ncRNA / {row['n_coding']} coding)")
 
     table = pd.DataFrame(rows)

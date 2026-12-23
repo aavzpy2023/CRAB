@@ -214,6 +214,27 @@ def test_every_offered_palette_resolves_to_a_colormap():
         assert colormap(name)(0.0) != colormap(name)(1.0)  # the scale actually goes somewhere
 
 
+def test_the_combined_figure_holds_the_three_panels_and_letters_them(tmp_path, monkeypatch):
+    """B and C are SHAP's own plots, so they are stubbed: what is under test is the layout."""
+    from app.training.modules import paper_style as ps
+    from app.training import s11_shap_figures as s11
+
+    run, _, _ = make_run(tmp_path)
+    source = write_shap(run, train_rows(run)) / "shap_values.npz"
+    values, X, config = load_shap(run)
+    monkeypatch.setattr(s11, "draw_b", lambda ax, *a, **k: None)
+    monkeypatch.setattr(s11, "draw_c", lambda axes, *a, **k: list(config["top_features"]))
+
+    out = s11.figure_abc(values, X, tmp_path / "figures", [str(source)], config,
+                         max_display=5, venue="elsevier", palette="viridis")
+    figure = matplotlib.pyplot.gcf()
+    assert len(figure.axes) == 2 + len(config["top_features"])
+    assert [ax.get_title(loc="left") for ax in figure.axes[:3]] == ["(A)", "(B)", "(C)"]
+    record = json.loads(out.with_suffix(".prov.json").read_text())
+    assert record["size"]["width_mm"] == pytest.approx(ps.width_mm("double", "elsevier")[0])
+    assert record["size"]["height_mm"] == pytest.approx(s11.pair_height(5) + 70.0)
+
+
 def test_the_table_of_figure_a_ranks_every_feature_with_its_interval(tmp_path):
     """The figure shows twenty; the text may quote any of the sixty-four, so the CSV holds all."""
     import pandas as pd

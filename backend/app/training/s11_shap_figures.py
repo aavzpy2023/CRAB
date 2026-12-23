@@ -9,7 +9,12 @@ manuscript in its own right:
 - **B, summary**: the per-sequence distribution of SHAP values, so panel A's means are shown with
   the spread they summarise.
 - **C, dependence**: three panels, one per top trinucleotide, each coloured by the trinucleotide
-  SHAP found to interact with it most strongly.
+  SHAP found to interact with it most strongly. No letters are drawn on these three: whatever
+  places the figure writes them, and two sets of letters on one figure contradict each other.
+
+and a fourth, ``overview``, which is the same three in one image — A and B across the top, C's
+panels across the foot — for a manuscript that places one float instead of three. That one carries
+the letters A, B and C, since nothing outside it can letter a panel of a composite.
 
 They are drawn at the journal's physical column width, in vector PDF with embedded TrueType fonts,
 and the red/blue of SHAP's own plots is replaced by a blue-to-orange scale that stays readable under
@@ -29,6 +34,7 @@ Everything lands under ``app/training/figures/<run name>/``, so the path says wh
 describes, and a second run never overwrites the first.
 """
 import argparse
+from contextlib import contextmanager
 from pathlib import Path
 
 try:
@@ -61,6 +67,12 @@ PALETTES = {
     "shap": ("#008BFB", "#B23AEE", "#FF0051"),  # SHAP's own blue-violet-red, for an existing figure
 }
 DEFAULT_PALETTE = "viridis"
+
+#: The unit of every SHAP axis. TreeExplainer decomposes the booster's raw margin, which for a
+#: binary objective is the natural log-odds, before the sigmoid turns it into a probability. The
+#: axis would otherwise be a bare number that a reader can only guess at: measured on the
+#: definitive run, the per-sequence SHAP values sum to that margin, so the unit is not assumed.
+UNIT = "log-odds"
 
 #: Figures A and B go side by side in the manuscript, so they are drawn at one height and at
 #: widths that add up to the double column, leaving a gutter between them. Keeping the sum under
@@ -102,6 +114,24 @@ def house_fonts(fig) -> None:
         for text in ax.get_xticklabels() + ax.get_yticklabels() + list(ax.texts):
             text.set_fontsize(ticks)
             text.set_color("black")
+
+
+@contextmanager
+def layout_left_to_matplotlib():
+    """Stop SHAP's plotting functions from laying the figure out themselves.
+
+    Each of them ends in ``plt.tight_layout()``. In a figure of their own that is what makes room
+    for their colour bar, but in a composite it rearranges panels drawn before it, and matplotlib
+    refuses it outright on a figure using constrained layout once a colour bar exists.
+    """
+    import matplotlib.pyplot as plt
+
+    original = plt.tight_layout
+    plt.tight_layout = lambda *args, **kwargs: None
+    try:
+        yield
+    finally:
+        plt.tight_layout = original
 
 
 def rasterize_points(fig) -> None:
@@ -207,9 +237,8 @@ def table_c(values, X, out: Path, config) -> Path:
     return path
 
 
-def figure_a(values, X, out: Path, sources, max_display: int, venue: str,
-             palette: str = DEFAULT_PALETTE) -> Path:
-    """Mean |SHAP| per trinucleotide, with the 95 % CI of the mean.
+def draw_a(ax, values, X, max_display: int, palette: str) -> int:
+    """Mean |SHAP| per trinucleotide on ``ax``, with the 95 % CI of the mean. Returns the bars drawn.
 
     The interval is drawn even though at tens of thousands of sequences it is narrower than the
     bar edge: a bar chart of means with no interval at all reads as a claim that the mean is
@@ -222,61 +251,127 @@ def figure_a(values, X, out: Path, sources, max_display: int, venue: str,
     halfwidth = 1.96 * absolute.std(axis=0, ddof=1) / np.sqrt(len(absolute))
     order = np.argsort(mean)[::-1][:max_display][::-1]  # smallest first: bars read upward
 
-    width = ps.width_mm("double", venue)[0] * PAIR_WIDTHS[0]
-    fig, ax = ps.figure(width=width, height_mm=pair_height(max_display), venue=venue)
     y = np.arange(len(order))
     ax.barh(y, mean[order], xerr=halfwidth[order], color=colormap(palette)(0.35), height=0.72)
     ax.set_yticks(y, [X.columns[i] for i in order])
-    ax.set_xlabel("mean |SHAP value|")
+    ax.set_xlabel(f"mean |SHAP value| ({UNIT})")
     ax.set_ylabel("trinucleotide")
     ax.grid(axis="x")
     ax.set_axisbelow(True)
-    return ps.save(fig, out / "fig_shap_importance.pdf", data=sources,
-                   rows=f"{len(absolute):,} sequences, {len(order)} of {values.shape[1]} features",
-                   extra={"palette": palette}, also=["png"])
+    return len(order)
 
 
-def figure_b(values, X, out: Path, sources, max_display: int, venue: str, palette: str) -> Path:
-    """The beeswarm: every sequence's SHAP value per trinucleotide, coloured by its frequency."""
+def draw_b(ax, values, X, max_display: int, palette: str) -> None:
+    """The beeswarm on ``ax``: every sequence's SHAP value per trinucleotide, coloured by frequency.
+
+    ``shap.summary_plot`` takes no axes and draws on whatever pyplot's current axes is, so ``ax``
+    is made current first; its colour bar then takes its space out of ``ax`` and no other panel.
+    """
+    import matplotlib.pyplot as plt
     import shap
 
-    width = ps.width_mm("double", venue)[0] * PAIR_WIDTHS[1]
-    fig, _ = ps.figure(width=width, height_mm=pair_height(max_display), venue=venue,
-                       constrained=False)
+    plt.sca(ax)
     # plot_size=None stops SHAP resizing the figure, which would undo the journal's column width.
     shap.summary_plot(values, X, show=False, plot_size=None, color_bar=True,
                       cmap=colormap(palette), max_display=max_display)
-    fig.axes[0].set_xlabel("SHAP value (impact on the model output)")
-    fig.axes[0].set_ylabel("trinucleotide")
-    house_fonts(fig)
-    rasterize_points(fig)
-    fig.tight_layout()
-    return ps.save(fig, out / "fig_shap_summary.pdf", data=sources,
-                   rows=f"{len(values):,} sequences, {max_display} of {values.shape[1]} features",
-                   extra={"palette": palette}, also=["png"])
+    ax.set_xlabel(f"SHAP value (impact on the model output, {UNIT})")
+    ax.set_ylabel("trinucleotide")
 
 
-def figure_c(values, X, out: Path, sources, config, venue: str, palette: str) -> Path:
+def draw_c(axes, values, X, config, palette: str) -> list:
     """One dependence panel per top trinucleotide, coloured by its strongest interaction partner."""
     import shap
 
     features = list(config["top_features"])
     partners = config["interaction_partners"]
-    fig, axes = ps.figure(width="double", height_mm=70.0, venue=venue, ncols=len(features),
-                          constrained=False)
-    axes = list(axes) if len(features) > 1 else [axes]
     for ax, feature in zip(axes, features):
         shap.dependence_plot(feature, values, X, interaction_index=partners[feature],
                              ax=ax, show=False, cmap=colormap(palette), dot_size=2, alpha=0.5)
         ax.set_xlabel(f"{feature} frequency")
-        ax.set_ylabel(f"SHAP value for {feature}")
+        ax.set_ylabel(f"SHAP value for {feature} ({UNIT})")
+    return features
+
+
+def figure_a(values, X, out: Path, sources, max_display: int, venue: str,
+             palette: str = DEFAULT_PALETTE) -> Path:
+    """Figure A on its own, at its share of the double column."""
+    width = ps.width_mm("double", venue)[0] * PAIR_WIDTHS[0]
+    fig, ax = ps.figure(width=width, height_mm=pair_height(max_display), venue=venue)
+    shown = draw_a(ax, values, X, max_display, palette)
+    return ps.save(fig, out / "fig_shap_importance.pdf", data=sources,
+                   rows=f"{len(values):,} sequences, {shown} of {values.shape[1]} features",
+                   extra={"palette": palette, "unit": UNIT}, also=["png"])
+
+
+def figure_b(values, X, out: Path, sources, max_display: int, venue: str, palette: str) -> Path:
+    """Figure B on its own, at the share of the column that leaves room for A beside it."""
+    width = ps.width_mm("double", venue)[0] * PAIR_WIDTHS[1]
+    fig, ax = ps.figure(width=width, height_mm=pair_height(max_display), venue=venue,
+                        constrained=False)
+    draw_b(ax, values, X, max_display, palette)
     house_fonts(fig)
     rasterize_points(fig)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))  # the strip the panel letters sit in
-    ps.panel_labels(axes)
+    fig.tight_layout()
+    return ps.save(fig, out / "fig_shap_summary.pdf", data=sources,
+                   rows=f"{len(values):,} sequences, {max_display} of {values.shape[1]} features",
+                   extra={"palette": palette, "unit": UNIT}, also=["png"])
+
+
+def figure_c(values, X, out: Path, sources, config, venue: str, palette: str) -> Path:
+    """Figure C on its own: the dependence panels across the double column."""
+    fig, axes = ps.figure(width="double", height_mm=70.0, venue=venue,
+                          ncols=len(config["top_features"]), constrained=False)
+    features = draw_c(list(axes), values, X, config, palette)
+    house_fonts(fig)
+    rasterize_points(fig)
+    # No panel letters: the document that places the figure writes (a), (b), (c) beside it, and
+    # two sets of letters on one figure contradict each other as soon as one is renumbered.
+    fig.tight_layout()
     return ps.save(fig, out / "fig_shap_dependence.pdf", data=sources,
                    rows=f"{len(values):,} sequences; panels {', '.join(features)}",
-                   extra={"interaction_partners": partners, "palette": palette}, also=["png"])
+                   extra={"interaction_partners": config["interaction_partners"],
+                          "palette": palette, "unit": UNIT}, also=["png"])
+
+
+def figure_abc(values, X, out: Path, sources, config, max_display: int, venue: str,
+               palette: str) -> Path:
+    """A, B and C as one figure: the pair across the top, the dependence panels across the foot.
+
+    The same numbers as the three separate figures, for a manuscript that places one float instead
+    of three. Here the letters are drawn, and the whole bottom row is C: the three dependence
+    panels are one panel of this figure, not three.
+    """
+    import matplotlib.pyplot as plt
+
+    top_mm, foot_mm = pair_height(max_display), 70.0
+    # Constrained layout, not tight: tight layout cannot space the columns of a nested gridspec,
+    # and left the colour bar of one dependence panel on top of the next panel's label.
+    fig, rows = ps.figure(width="double", height_mm=top_mm + foot_mm, venue=venue, nrows=2,
+                          gridspec_kw={"height_ratios": (top_mm, foot_mm)})
+    grid = rows[0].get_gridspec()
+    for row in rows:
+        row.remove()  # the rows exist only to be split, into two panels and into three
+    top = grid[0].subgridspec(1, 2, width_ratios=PAIR_WIDTHS)
+    foot = grid[1].subgridspec(1, len(config["top_features"]))
+    pair = [fig.add_subplot(cell) for cell in top]
+    panels = [fig.add_subplot(cell) for cell in foot]
+
+    with layout_left_to_matplotlib():
+        shown = draw_a(pair[0], values, X, max_display, palette)
+        draw_b(pair[1], values, X, max_display, palette)
+        features = draw_c(panels, values, X, config, palette)
+    house_fonts(fig)
+    rasterize_points(fig)
+    # A title, not the usual text above the axes: constrained layout reserves room for a title,
+    # while a text at y > 1 is clipped by a figure saved at an exact physical size.
+    for ax, letter in zip((*pair, panels[0]), "ABC"):
+        ax.set_title(f"({letter})", loc="left", fontweight="bold",
+                     fontsize=plt.rcParams["axes.labelsize"])
+    return ps.save(fig, out / "fig_shap_overview.pdf", data=sources,
+                   rows=f"{len(values):,} sequences; A and B show {shown} of {values.shape[1]} "
+                        f"features, C the panels {', '.join(features)}",
+                   extra={"interaction_partners": config["interaction_partners"],
+                          "palette": palette, "unit": UNIT}, also=["png"])
 
 
 def main(argv=None) -> int:
@@ -290,7 +385,8 @@ def main(argv=None) -> int:
     parser.add_argument("--palette", default=DEFAULT_PALETTE, choices=[*sorted(PALETTES), "all"],
                         help=f"colour scale for the feature values (default {DEFAULT_PALETTE}); "
                              f"'all' draws every one into {FIGURES}/palettes/<name>/ to compare")
-    parser.add_argument("--only", choices=("a", "b", "c"), help="draw one figure instead of three")
+    parser.add_argument("--only", choices=("a", "b", "c", "abc"),
+                        help="draw one figure instead of all four ('abc' is the combined one)")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -324,6 +420,9 @@ def main(argv=None) -> int:
         if args.only in (None, "c"):
             drawn.append(figure_c(values, X, where, sources, config, args.venue, palette))
             drawn.append(table_c(values, X, where, config))
+        if args.only in (None, "abc"):
+            drawn.append(figure_abc(values, X, where, sources, config, args.max_display,
+                                    args.venue, palette))
 
     for path in drawn:
         print(f"   {path}" + ("  (+ .png, + .prov.json)" if path.suffix == ".pdf" else ""))

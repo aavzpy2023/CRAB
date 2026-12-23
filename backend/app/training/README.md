@@ -68,11 +68,11 @@ Every step also runs on its own, in this order. The numbers are the flow: `s03_1
 | 5 | `python -m app.training.s05_fit_compare` | fit the three models and compare them |
 | 5.1 | `python -m app.training.s05_1_select_winner` | name the winner, by training CV F1 |
 | 6 | `python -m app.training.s06_train_full` | train the winner on the whole dataset (long) |
-| 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species |
+| 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species: accuracy, precision, recall, F1, MCC, AUC and the TP/FN/TN/FP behind them, at the natural prevalence |
 | 8 | `python -m app.training.s08_build_heldout --run RUN_DIR` | build a test FASTA from the species that run never trained on |
 | 9 | `python -m app.training.s09_dataset_summary [--dir FOLDER] [--check-gca F]` | count sequences, assemblies, strains and species, and write them to a text file |
 | 10 | `python -m app.training.s10_shap [--run RUN_DIR] [--sample N]` | SHAP values and the ranked importance table of the run's winning model, into `app/training/runs/shap/<run>/`; it draws nothing, step 11 does (needs `shap`) |
-| 11 | `python -m app.training.s11_shap_figures [--run RUN_DIR] [--venue J] [--palette P]` | the paper's three SHAP figures and the CSV of their numbers, into `app/training/figures/<run>/`; `--venue gdocs` for a Word/Google Docs page, `--palette all` to compare colour scales |
+| 11 | `python -m app.training.s11_shap_figures [--run RUN_DIR] [--venue J] [--palette P]` | the paper's SHAP figures and the CSV of their numbers, into `app/training/figures/<run>/`: A, B and C on their own, plus `fig_shap_overview` with the three in one image; `--venue gdocs` for a Word/Google Docs page, `--palette all` to compare colour scales, `--only a\|b\|c\|abc` for one of them |
 | 0 | `python -m app.training.s00_run_all [--until 5] [--yes]` | steps 2 to 6 in order, stopping at the first failure; asks before starting, since step 6 takes hours (`--yes` for an unattended launch) |
 
 No step downloads anything. The large FASTA files are published on Zenodo; you fetch them once and
