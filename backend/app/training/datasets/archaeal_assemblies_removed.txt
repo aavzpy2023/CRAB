@@ -1,0 +1,85 @@
+# Archaeal assemblies removed from the collection before the training FASTA were built.
+#
+# Documentary, NOT applied by anything: the co-author's download scripts removed these records
+# upstream, so no sequence of theirs ever reaches ncRNA.fasta or cRNA_full.fasta. Verified
+# 2026-12-23 with `python -m app.training.s09_dataset_summary --check-gca <this file>`:
+# 0 of the 73 are present in either FASTA, or in the held-out test files.
+#
+# Do NOT pass this file to --exclude-file. That option takes assembly LABELS, is applied at
+# table build time, and would silently match nothing here.
+#
+# Three genera: Archaeoglobus, Methanosarcina, Pyrococcus. Source of the list: the co-author's
+# gca_a_eliminar.txt (md5 8df99151ad42cf420f72989a53f55394), kept byte-identical below.
+gca_000007065
+gca_000007305
+gca_000195935
+gca_000211475
+gca_000275605
+gca_000734035
+gca_000969885
+gca_000969905
+gca_000969925
+gca_000969945
+gca_000969965
+gca_000970025
+gca_000970045
+gca_000970065
+gca_000970085
+gca_000970125
+gca_000970145
+gca_000970165
+gca_000970185
+gca_000970205
+gca_000970225
+gca_000970245
+gca_000970265
+gca_000970285
+gca_000970305
+gca_000978935
+gca_000978945
+gca_000978955
+gca_000978965
+gca_000979015
+gca_000979025
+gca_000979035
+gca_000979045
+gca_000979095
+gca_000979115
+gca_000979125
+gca_000979185
+gca_000979195
+gca_000979205
+gca_000979275
+gca_000979335
+gca_000979375
+gca_000979495
+gca_000979505
+gca_000979515
+gca_000979555
+gca_000979575
+gca_000979585
+gca_000979595
+gca_000979635
+gca_000979655
+gca_000979665
+gca_000979675
+gca_000979685
+gca_000979735
+gca_000979745
+gca_000979755
+gca_000979765
+gca_000979815
+gca_000979825
+gca_000979895
+gca_000979915
+gca_000979935
+gca_000979995
+gca_000980005
+gca_000980025
+gca_000980075
+gca_000980135
+gca_000980155
+gca_000980175
+gca_001027005
+gca_001714685
+gca_005485005

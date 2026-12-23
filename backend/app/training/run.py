@@ -41,6 +41,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("6", "train the winner on the whole dataset (long)", "s06_train_full"),
     ("7", "score the external validation set", "s07_validate_external"),
     ("8", "build a test FASTA from held-out species", "s08_build_heldout"),
+    ("9", "count the datasets and write the counts to a text file", "s09_dataset_summary"),
     ("0", "run steps 2 to 6 in order", "s00_run_all"),
 ]
 
@@ -73,6 +74,8 @@ def ask_arguments(module: str) -> List[str]:
                  "--coding", ask("Coding FASTA to draw from",
                                  "app/training/datasets/cRNA_full.fasta"),
                  "--n-per-class", ask("Records per class in the small file", "60")]
+    if module == "s09_dataset_summary":
+        argv += ["--coding", ask("Coding FASTA to count", "app/training/datasets/cRNA_full.fasta")]
     return argv
 
 

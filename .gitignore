@@ -238,6 +238,10 @@ backend/app/training/datasets/*
 # Each row's core_db column carries the release (62), so this file is the evidence for
 # the release the manuscript declares, and a clone must be able to show what it cites.
 !backend/app/training/datasets/species_EnsemblBacteria.txt
+# Exception: the 73 archaeal assemblies removed before the FASTA were built. The paper states
+# that archaeal records were excluded, and this is the only evidence of which ones; a clone
+# must be able to recheck it with s09_dataset_summary --check-gca. 1 KB, and never changes.
+!backend/app/training/datasets/archaeal_assemblies_removed.txt
 
 # Fitted estimators of a run: a losing model is never published and the winner is
 # kept as its exportable booster (models/*_booster.pkl). The cutoff sidecars, the
