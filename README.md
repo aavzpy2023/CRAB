@@ -74,10 +74,29 @@ as volumes for hot-reload.
 cd backend
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -e ".[all]"   # the quotes matter: zsh and bash expand [all] as a glob without them
 uvicorn app.main:app --reload --port 8000
 ```
 
+`[all]` pulls the optional groups too: `interpret` (SHAP and matplotlib, for the figures of steps 10
+and 11) and `dev` (pytest, ruff, mypy). `pip install -e .` alone installs only what serving the
+model needs.
+
+#### Reproducing the paper's numbers
+
+The dependencies above carry lower bounds, so a fresh install takes current versions of
+scikit-learn and xgboost and may report metrics that differ in the last decimals. To fit the models
+with the versions the manuscript's numbers were produced with, install against the pinned set and,
+for the comparison with CPAT, an R interpreter:
+
+```bash
+conda create -y -n crabenv python=3.11 r-base pip
+conda run -n crabenv pip install -c backend/constraints-paper.txt -e "backend[all]" "CPAT==3.0.5"
+```
+
+`backend/constraints-paper.txt` says which versions and why; `backend/requirements-lock.txt` is the
+full list of what that produced, down to the transitive dependencies. CPC2 is not on PyPI and is
+installed from its own release, run with this same interpreter.
 
 #### Frontend Setup
 
