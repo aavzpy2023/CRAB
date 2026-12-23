@@ -54,6 +54,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("9", "count the datasets and write the counts to a text file", "s09_dataset_summary"),
     ("10", "explain the winning model with SHAP", "s10_shap"),
     ("11", "draw the paper's SHAP figures", "s11_shap_figures"),
+    ("12", "score the external set with CPAT and CPC2", "s12_compare_tools"),
     ("0", "run steps 2 to 6 in order", "s00_run_all"),
 ]
 
@@ -99,6 +100,12 @@ def ask_arguments(module: str) -> List[str]:
                  "--venue", ask("Journal, for the column width (default is 85 mm)", "default"),
                  "--palette", ask_choice("Colour scale ('all' draws one set per palette to compare)",
                                          DEFAULT_PALETTE, (*sorted(PALETTES), "all"))]
+    if module == "s12_compare_tools":
+        from app.training.s12_compare_tools import TOOLS
+        argv += ["--run", ask("Run folder to write the comparison beside", "")]
+        tool = ask_choice("Tool to run ('both' is the paper's table)", "both", ("both", *TOOLS))
+        if tool != "both":
+            argv += ["--only", tool]
     return argv
 
 

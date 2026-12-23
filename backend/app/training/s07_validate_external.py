@@ -80,13 +80,11 @@ def score_species(model, threshold: float, ncrna_file: Path, coding_file: Option
 
     Everything the External Validation section promises is reported, and the four confusion counts
     with it, so the supplementary table can be refilled from this file alone and every rate in it
-    can be rederived. ``auc`` is the only one that does not depend on the cutoff: it ranks the raw
-    scores, which is why a species can have a poor F1 and a near-perfect AUC at the same time.
+    can be rederived. The metrics themselves come from ``evaluation.external_metrics``, which step
+    12 also calls for CPAT and CPC2: the three columns of that table must differ because the tools
+    differ, never because each step spelled a metric its own way.
     """
-    from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, matthews_corrcoef,
-                                 precision_score, recall_score, roc_auc_score)
-
-    from app.training.modules.evaluation import decision_scores
+    from app.training.modules.evaluation import decision_scores, external_metrics
 
     frames, labels = [], []
     nc, nc_stats = features_of(ncrna_file)
@@ -102,20 +100,9 @@ def score_species(model, threshold: float, ncrna_file: Path, coding_file: Option
     y = np.concatenate(labels)
     scores = decision_scores(model, X)
     pred = (scores > threshold).astype(int)
-    # labels=(0, 1) keeps the matrix 2x2 even for a species whose coding file is missing, so the
-    # four counts always mean the same thing and a reader can add them up.
-    tn, fp, fn, tp = confusion_matrix(y, pred, labels=(0, 1)).ravel()
-    both_classes = (y == 1).any() and (y == 0).any()
     return {
         "n_ncRNA": int((y == 1).sum()), "n_coding": int((y == 0).sum()),
-        "tp": int(tp), "fn": int(fn), "tn": int(tn), "fp": int(fp),
-        "accuracy": accuracy_score(y, pred),
-        "precision": precision_score(y, pred, zero_division=0),
-        "recall_ncRNA": recall_score(y, pred, zero_division=0),
-        "recall_coding": float((pred[y == 0] == 0).mean()) if (y == 0).any() else np.nan,
-        "f1": f1_score(y, pred, zero_division=0),
-        "mcc": matthews_corrcoef(y, pred) if len(set(pred)) > 1 or len(set(y)) > 1 else 0.0,
-        "auc": roc_auc_score(y, scores) if both_classes else np.nan,
+        **external_metrics(y, scores, pred),
         "skipped": nc_stats["skipped_invalid"] + nc_stats["skipped_short"]
                    + cd_stats["skipped_invalid"] + cd_stats["skipped_short"],
     }

@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.metrics import (
-    accuracy_score, average_precision_score, f1_score, matthews_corrcoef,
+    accuracy_score, average_precision_score, confusion_matrix, f1_score, matthews_corrcoef,
     precision_score, recall_score, roc_auc_score,
 )
 
@@ -42,6 +42,34 @@ def evaluate(
         "mcc": matthews_corrcoef(y, pred),
         "roc_auc": roc_auc_score(y, scores),
         "pr_auc": average_precision_score(y, scores),
+    }
+
+
+def external_metrics(y: np.ndarray, score: np.ndarray, pred: np.ndarray) -> Dict[str, float]:
+    """Everything the External Validation section reports, for one species and one tool.
+
+    Takes the binary call and the continuous score separately, because the three tools compared
+    there do not produce the call the same way: CRAB thresholds its probability at a cutoff fitted
+    on training data, CPAT at the cutoff its authors' method gives, and CPC2 emits a label of its
+    own with no documented cutoff. Only ``auc`` is free of that choice — it ranks the score — which
+    is why the section leans on it to compare the three.
+
+    Shared by step 7 and step 12 so that a difference between the tools is a difference between the
+    tools, and never between two spellings of the same metric. ``labels=(0, 1)`` keeps the matrix
+    2x2 for a species that has only one class, so the four counts always mean the same thing.
+    """
+    tn, fp, fn, tp = confusion_matrix(y, pred, labels=(0, 1)).ravel()
+    negatives = (y == 0)
+    both_classes = (y == 1).any() and negatives.any()
+    return {
+        "tp": int(tp), "fn": int(fn), "tn": int(tn), "fp": int(fp),
+        "accuracy": accuracy_score(y, pred),
+        "precision": precision_score(y, pred, zero_division=0),
+        "recall_ncRNA": recall_score(y, pred, zero_division=0),
+        "recall_coding": float((pred[negatives] == 0).mean()) if negatives.any() else float("nan"),
+        "f1": f1_score(y, pred, zero_division=0),
+        "mcc": matthews_corrcoef(y, pred) if len(set(pred)) > 1 or len(set(y)) > 1 else 0.0,
+        "auc": roc_auc_score(y, score) if both_classes else float("nan"),
     }
 
 
