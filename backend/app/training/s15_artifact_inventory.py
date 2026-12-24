@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import List, NamedTuple, Tuple
 
 try:
-    from app.training.modules.steps import RUNS, banner, require_backend_cwd
+    from app.training.modules.steps import RUNS, banner, published_launch, require_backend_cwd
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -61,9 +61,8 @@ WORK_PC = "fd-andrey:~/Projects/__GITHUB__aavzpy2023/CRAB/backend"
 #: The co-author's external disk, mounted only on the work PC.
 LAB_DISK = "fd-andrey:/media/ProRNALab/NE/NE1/xgboostbacterias"
 
-#: The run whose output the manuscript quotes. Kept as a constant so that one edit moves the
-#: inventory to a later run instead of eleven.
-RUN = "app/training/runs/20261223_2012"
+#: The run whose output the manuscript quotes: the published one, so step 18 moves the inventory too.
+RUN = f"app/training/runs/{published_launch(Path(__file__).resolve().parents[1] / 'models')}"
 
 
 class Artifact(NamedTuple):
@@ -115,6 +114,9 @@ ARTIFACTS: Tuple[Artifact, ...] = (
                   "files sitting inside it too, so they move without the tracked ~20 MB changing"),
     Artifact("app/samples/bacteria_heldout.fasta", "file", "repo", "s08_build_heldout",
              "the interface", note="120 records the model never trained on"),
+    Artifact("app/training/datasets/external_audit/full_cds_matches.txt", "file", "repo",
+             "s01_1_scan_full_cds", "s02_exclude_overlap",
+             note="why Bacillus_subtilis_best7613 is excluded; made on the work PC, 2026-12-22"),
     # ----- a step remakes these: do not upload -----
     Artifact("app/training/datasets/table.csv", "file", "rebuilt", "build-table", "s04, s05, s06",
              note="the 64 frequencies per sequence; .meta.json beside it carries its fingerprint"),
@@ -124,13 +126,14 @@ ARTIFACTS: Tuple[Artifact, ...] = (
     Artifact("app/training/datasets/excluded_assemblies.txt", "file", "rebuilt",
              "s02_exclude_overlap", "build-table, s09", note="holds Bacillus_subtilis_best7613"),
     Artifact(f"{RUN}/full/s10_shap/shap_values.npz", "file", "rebuilt", "s10_shap", "s11_shap_figures",
-             host=WORK_PC, note="814 MB; the figures are redrawn from it without recomputing SHAP"),
+             host=WORK_PC, note="814 MB, there under the short name full/s10/; the figures are redrawn from it "
+                                "without recomputing SHAP"),
     Artifact(f"{RUN}/full/s11_shap_figures/fig_shap_dependence.csv", "file", "rebuilt", "s11_shap_figures",
              "nothing", note="502 MB, one row per sequence and panel; deletable at any time"),
     Artifact(f"{RUN}/full/s12_compare_tools_cpc2_cpat/tools", "folder", "rebuilt", "s12_compare_tools_cpc2_cpat", "nothing",
-             host=WORK_PC, note="389 MB: CPAT's rebuilt model and both tools' raw output"),
+             host=WORK_PC, note="389 MB, there under the short name full/s12/: CPAT's rebuilt model and both tools' raw output"),
     Artifact(f"{RUN}/full/s13_transfer_human/human", "folder", "rebuilt", "s13_transfer_human", "nothing",
-             host=WORK_PC, note="1.4 GB: the human sequence map and both tools' raw output"),
+             host=WORK_PC, note="1.4 GB, there under the short name full/s13/: the human sequence map and both tools' raw output"),
     # ----- somebody else's: cite, do not redistribute -----
     Artifact("app/training/datasets/Homo_sapiens.GRCh38.ncrna.fa", "file", "external",
              "Ensembl release 115", "s13_transfer_human",

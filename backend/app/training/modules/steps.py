@@ -10,6 +10,7 @@ A step never reimplements the training logic: it builds the argument list for
 computation and the exact command is printed before it runs.
 """
 import importlib
+import json
 import os
 import shutil
 import sys
@@ -19,6 +20,7 @@ from typing import List, Optional, Sequence
 
 DATA = Path("app/training/datasets")
 RUNS = Path("app/training/runs")  # outside datasets/ so git tracks the results
+MODELS = Path("app/models")  # what the API serves
 REQUIRED_PACKAGES = ("numpy", "pandas", "sklearn", "joblib", "xgboost", "Bio", "pydantic")
 INSTALL_HINT = "pip install numpy pandas scikit-learn joblib xgboost biopython pydantic"
 
@@ -128,6 +130,24 @@ def step_dir(run: Path, script: str) -> Path:
     folder = run / Path(script).stem
     folder.mkdir(parents=True, exist_ok=True)
     return folder
+
+
+def published_launch(models: Path = MODELS) -> str:
+    """The launch the served model came from, the run of record; empty when no card says.
+
+    ``Bacteria.json`` is the only place that name is kept, and step 18 the only one that writes it.
+    """
+    card = models / "Bacteria.json"
+    return json.loads(card.read_text(encoding="utf-8")).get("run", "") if card.is_file() else ""
+
+
+def publication_notice(launch: Path) -> str:
+    """What to say at the end of a training whose model is not the one being served."""
+    current = published_launch()
+    if launch.name == current or not (launch / "full" / "run_config.json").is_file():
+        return ""
+    return (f"\n   NOT PUBLISHED: the web and the paper still use {current or 'no run'}, not {launch.name}.\n"
+            f"   To adopt this one: python -m app.training.s18_publish_run --run {launch}")
 
 
 class _Tee:

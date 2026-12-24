@@ -255,6 +255,7 @@ backend/app/training/datasets/*
 # per-species reports stay ignored (44 MB) but are hashed in MANIFEST.sha256; these eight are the
 # ones a clone needs to show what Methods cites. See that folder's README.md. Each level has to be
 # re-included before its files are, because git cannot re-include a file under an excluded folder.
+!backend/app/training/datasets/external_audit/
 !backend/app/training/datasets/clustering/
 backend/app/training/datasets/clustering/*
 !backend/app/training/datasets/clustering/README.md

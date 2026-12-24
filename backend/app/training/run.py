@@ -63,6 +63,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("15", "inventory the artefacts behind the paper's numbers", "s15_artifact_inventory"),
     ("16", "draw the taxonomy of the training species", "s16_taxonomy_figure"),
     ("17", "draw the workflow that built the training data", "s17_workflow_figure"),
+    ("18", "publish a run: the web's model and the paper's run of record", "s18_publish_run"),
     ("0", "run steps 2 to 6 in order, then draw the taxonomy and workflow figures", "s00_run_all"),
 ]
 
@@ -87,7 +88,7 @@ def ask_arguments(module: str) -> List[str]:
     if module == "s01_1_scan_full_cds":
         argv += ["--external-dir", ask("Folder of the external set", "app/training/datasets/ncRNA_top1"),
                  "--coding", ask("Path to the COMPLETE coding FASTA", "app/training/datasets/cRNA_full.fasta"),
-                 "--report", ask("Write the report to", "app/training/runs/external_audit.txt")]
+                 "--report", ask("Write the report to", "app/training/datasets/external_audit/full_cds_matches.txt")]
     if module == "s07_validate_external":
         argv += ["--run", ask("Run folder of the trained model", "")]
     if module == "s08_build_heldout":
@@ -114,6 +115,9 @@ def ask_arguments(module: str) -> List[str]:
         argv += (["--run", run] if run else []) + (["--taxdump", dump] if dump else [])
     if module == "s17_workflow_figure":
         run = ask("Launch folder holding full/ and balanced_fit/ (empty for the newest)", "")
+        argv += ["--run", run] if run else []
+    if module == "s18_publish_run":
+        run = ask("Launch folder to publish (empty for the newest finished one)", "")
         argv += ["--run", run] if run else []
     if module == "s12_compare_tools_cpc2_cpat":
         from app.training.s12_compare_tools_cpc2_cpat import TOOLS

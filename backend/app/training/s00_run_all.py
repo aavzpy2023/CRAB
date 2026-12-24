@@ -40,7 +40,8 @@ from pathlib import Path
 try:
     from app.training import DEFAULT_SEED
     from app.training.modules.steps import (
-        RUNS, banner, check_packages, confirm, default_jobs, launch_dir, require_backend_cwd, stamp,
+        RUNS, banner, check_packages, confirm, default_jobs, launch_dir, publication_notice,
+        require_backend_cwd, stamp,
     )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
@@ -141,6 +142,7 @@ def main(argv=None) -> int:
                   f"Nothing after it was run.")
             return code
     print(f"\n   the whole chain finished. Results in {launch}/")
+    print(publication_notice(launch))
     return 0
 
 

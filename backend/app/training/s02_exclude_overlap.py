@@ -14,7 +14,7 @@ What is removed, and what deliberately is not:
   names can see this; only step 1's content comparison finds it, and only against the complete coding
   FASTA: the balanced 30,196-CDS subsample showed the same overlap as 21 sequences, because a
   subsample divides contamination by the sampling fraction. The evidence is in
-  ``runs/external_audit_20261222/full_cds_matches.txt``.
+  ``datasets/external_audit/full_cds_matches.txt``.
 * **The 13 species the co-author marks as seen during training stay in.** They are not an oversight:
   the External Validation section compares, on purpose, how the model does on species it saw against
   species it never saw,
@@ -59,7 +59,7 @@ EXCLUDED: Dict[str, str] = {
         "engineered strain carrying the complete Synechocystis sp. PCC 6803 genome; 2449 of the 3564 "
         "coding sequences of the external Synechocystis validation set (69%) are identical to coding "
         "sequences of this assembly (measured against the complete coding FASTA; see "
-        "runs/external_audit_20261222/full_cds_matches.txt)"
+        "datasets/external_audit/full_cds_matches.txt)"
     ),
 }
 

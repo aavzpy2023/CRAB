@@ -29,7 +29,7 @@ try:
     from app.training.s02_exclude_overlap import EXCLUSIONS_FILE
     from app.training.modules.steps import (
         DATA, RUNS, banner, check_packages, default_jobs, finished_runs, launch_dir, need_file,
-        require_backend_cwd, run_cli, warn_if_huge,
+        publication_notice, require_backend_cwd, run_cli, warn_if_huge,
     )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
@@ -101,6 +101,7 @@ def main(argv=None) -> int:
         log=Path(f"{out}.txt"), title=f"{model} on the full data, {jobs} threads, log {out}.txt")
     if code == 0:
         print(f"\n   next: python -m app.training.s07_validate_external --run {out}")
+        print(publication_notice(launch))
     return code
 
 

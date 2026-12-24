@@ -92,10 +92,10 @@ def test_a_rebuilt_artifact_that_is_gone_is_not_reported_as_a_fault():
 
 
 def test_the_published_model_is_the_one_of_the_run_the_paper_quotes():
-    """Training writes only under runs/, so a new run is adopted by hand, in two places at once."""
+    """The card names the run; the bytes and the cutoff prove it is that run's model."""
     backend = Path(__file__).resolve().parents[1]
     published = backend / "app" / "models" / "Bacteria.pkl"
     quoted = backend / RUN / "full" / "models" / "xgboost_booster.pkl"
     assert published.read_bytes() == quoted.read_bytes()
     card = json.loads(published.with_suffix(".json").read_text(encoding="utf-8"))
-    assert f"{Path(RUN).name}/full;" in card["source"]
+    assert card["threshold"] == json.loads(quoted.with_suffix(".json").read_text(encoding="utf-8"))["threshold"]
