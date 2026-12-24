@@ -26,7 +26,7 @@ the numbers it plots, which is what the manuscript quotes instead of a value rea
 
 Run it from ``backend/``::
 
-    python -m app.training.s11_shap_figures --run app/training/runs/balanced_fit_20261222_1843
+    python -m app.training.s11_shap_figures --run app/training/runs/<date>_<time>/full
     python -m app.training.s11_shap_figures --venue gdocs      # the same figures for a document
     python -m app.training.s11_shap_figures --palette all      # one set per colour scale
 

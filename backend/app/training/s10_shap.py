@@ -27,7 +27,7 @@ only step 11 uses, so a machine that trains and explains carries no plotting sta
 
 Run it from ``backend/``::
 
-    python -m app.training.s10_shap --run app/training/runs/balanced_fit_20261222_1843
+    python -m app.training.s10_shap --run app/training/runs/<date>_<time>/full
     python -m app.training.s10_shap --sample 20000 --top 5
 """
 import argparse
@@ -71,8 +71,9 @@ def need_interpret_packages(packages=("shap",), step: str = "Step 10") -> None:
 
 
 def newest_run() -> Path:
-    """The most recent finished run that has fitted models to explain."""
-    for pattern in ("balanced_fit_*", "balanced_*", "full_*"):
+    """The most recent finished full run with a fitted model, since the paper explains that one;
+    a balanced run only when there is no full one."""
+    for pattern in ("full*", "balanced_fit*"):
         for run in finished_runs(pattern):
             if (run / "models").is_dir() and (run / "results.csv").is_file():
                 return run

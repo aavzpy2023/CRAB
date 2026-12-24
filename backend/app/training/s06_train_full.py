@@ -17,7 +17,7 @@ and a reader fetches it once and points this step at wherever they put it.
 Run it from ``backend/``::
 
     python -m app.training.s06_train_full                  # winner of the newest phase 1 run
-    python -m app.training.s06_train_full --from runs/balanced_fit_20261222_1612
+    python -m app.training.s06_train_full --from app/training/runs/<date>_<time>/balanced_fit
     python -m app.training.s06_train_full --model xgboost  # only if you already know which one
 """
 import argparse

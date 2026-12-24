@@ -103,7 +103,7 @@ def finished_runs(pattern: str) -> List[Path]:
     ``run_config.json`` is written only once every model has finished, so its absence marks a run
     that was interrupted; taking one of those as a starting point would silently use partial results.
     Both layouts are searched — ``runs/<launch>/<phase>/`` and the pre-2026-12-23
-    ``runs/<phase>_<stamp>/`` — because the runs the paper cites were made under the old one.
+    ``runs/<phase>_<stamp>/`` — because runs made under the old one are still on some machines.
     Ordering is by when ``run_config.json`` was written, since a nested phase folder carries no time
     in its own name and comparing it with a stamped one by name would put every old run first.
     """

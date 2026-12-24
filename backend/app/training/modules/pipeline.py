@@ -208,7 +208,7 @@ def _save_model(output_dir, name: str, model, tuning: TuningResult, threshold: f
     meta = dict(
         positive_class="ncRNA", score="P(ncRNA), raw model output",
         features="64 codon relative frequencies, AAA..TTT", model=name, seed=seed,
-        source=f"app/training run {out.name}; cutoff maximises F1 on out-of-fold train predictions",
+        source=f"app/training run {'/'.join(out.parts[-2:])}; cutoff maximises F1 on out-of-fold train predictions",
     )
     joblib.dump(model, out / "models" / f"{name}.joblib")
     write_metadata(out / "models" / f"{name}.joblib", threshold, **meta)

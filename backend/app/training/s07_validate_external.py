@@ -18,7 +18,7 @@ much harsher than one read at 1:1, and it is the number a user of the tool actua
 
 Run it from ``backend/``::
 
-    python -m app.training.s07_validate_external --run app/training/runs/full_20261222_1812
+    python -m app.training.s07_validate_external --run app/training/runs/<date>_<time>/full
     python -m app.training.s07_validate_external --model app/models/Bacteria.pkl
 """
 import argparse
@@ -137,7 +137,7 @@ def main(argv=None) -> int:
     parser.add_argument("--run", type=Path, default=None, help="a finished training run (step 6)")
     parser.add_argument("--model", type=Path, default=None, help="a model file, instead of a run")
     parser.add_argument("--external-dir", type=Path, default=EXTERNAL_DIR)
-    parser.add_argument("--out", type=Path, default=None, help="CSV to write (default: <run>/external_validation.csv)")
+    parser.add_argument("--out", type=Path, default=None, help="CSV to write (default: <run>/s07_validate_external/)")
     args = parser.parse_args(argv)
 
     require_backend_cwd()

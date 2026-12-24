@@ -13,7 +13,7 @@ Prints the model's name on its own line, so step 6 can take it directly.
 
 Run it from ``backend/``::
 
-    python -m app.training.s05_1_select_winner runs/balanced_fit_20261222_1612
+    python -m app.training.s05_1_select_winner app/training/runs/<date>_<time>/balanced_fit
 """
 import argparse
 from pathlib import Path
@@ -46,7 +46,7 @@ def main(argv=None) -> int:
 
     run_dir = args.run_dir
     if run_dir is None:
-        candidates = finished_runs("balanced_fit_*") or finished_runs("balanced_*")
+        candidates = finished_runs("balanced_fit*") or finished_runs("balanced*")
         if not candidates:
             raise SystemExit("No finished phase 1 run in runs/: run step 5 first")
         run_dir = candidates[0]

@@ -5,7 +5,10 @@ whether to expect it in the Zenodo record. So the tests pin the three ways it co
 absent file present, hashing a folder in a way that misses a change inside it, and carrying a
 declaration whose own fields are wrong.
 """
-from app.training.s15_artifact_inventory import (ARTIFACTS, ORDER, Artifact, declaration_errors,
+import json
+from pathlib import Path
+
+from app.training.s15_artifact_inventory import (ARTIFACTS, ORDER, RUN, Artifact, declaration_errors,
                                                  digest_folder, measure, summary_lines)
 
 
@@ -86,3 +89,13 @@ def test_a_rebuilt_artifact_that_is_gone_is_not_reported_as_a_fault():
     assert "gone.fasta" in called_out
     assert "fig_shap_dependence.csv" not in called_out
     assert "  - app/training/runs/gone/fig_shap_dependence.csv" in text  # listed, marked absent
+
+
+def test_the_published_model_is_the_one_of_the_run_the_paper_quotes():
+    """Training writes only under runs/, so a new run is adopted by hand, in two places at once."""
+    backend = Path(__file__).resolve().parents[1]
+    published = backend / "app" / "models" / "Bacteria.pkl"
+    quoted = backend / RUN / "full" / "models" / "xgboost_booster.pkl"
+    assert published.read_bytes() == quoted.read_bytes()
+    card = json.loads(published.with_suffix(".json").read_text(encoding="utf-8"))
+    assert f"{Path(RUN).name}/full;" in card["source"]

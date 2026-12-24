@@ -160,10 +160,22 @@ def test_phase_two_joins_the_launch_of_the_phase_one_it_took_the_winner_from(bac
 
 
 def test_finished_runs_sees_both_layouts_and_orders_them_by_when_they_ended(backend):
-    """The runs the paper cites predate the change, so they must stay discoverable."""
+    """A run made before the change, on any machine, must stay discoverable."""
     old = finished(RUNS / "balanced_fit_20261222_1843", mtime=1_000)
     new = finished(RUNS / "20261223_1930" / "balanced_fit", mtime=2_000)
     finished(RUNS / "20261223_1930" / "balanced_tune", mtime=1_500)
     (RUNS / "20261223_2100" / "balanced_fit").mkdir(parents=True)  # interrupted: no run_config.json
 
     assert finished_runs("balanced_fit*") == [new, old]
+
+
+def test_shap_explains_the_full_model_unless_told_otherwise(backend):
+    """The paper's SHAP figures are the full model's, whichever phase finished last."""
+    from app.training.s10_shap import newest_run
+
+    launch = RUNS / "20261223_1930"
+    for phase, mtime in (("full", 1_000), ("balanced_fit", 2_000)):
+        run = finished(launch / phase, mtime=mtime)
+        (run / "models").mkdir()
+        (run / "results.csv").touch()
+    assert newest_run() == launch / "full"

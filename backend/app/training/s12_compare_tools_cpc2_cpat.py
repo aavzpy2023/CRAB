@@ -29,7 +29,7 @@ species-neutral classifier and no retraining procedure, so it is applied as dist
 
 Run it from ``backend/``::
 
-    python -m app.training.s12_compare_tools_cpc2_cpat --run app/training/runs/full_20261222_1850
+    python -m app.training.s12_compare_tools_cpc2_cpat --run app/training/runs/<date>_<time>/full
     python -m app.training.s12_compare_tools_cpc2_cpat --only cpc2        # skip the CPAT model building
 """
 import argparse

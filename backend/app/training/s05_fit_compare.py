@@ -13,7 +13,7 @@ and the per-species tables. Step 5.1 reads ``results.csv`` to name the winner.
 
 Run it from ``backend/``::
 
-    python -m app.training.s05_fit_compare --from runs/balanced_tune_20261222_1540
+    python -m app.training.s05_fit_compare --from app/training/runs/<date>_<time>/balanced_tune
     python -m app.training.s05_fit_compare            # takes the newest finished search
 """
 import argparse

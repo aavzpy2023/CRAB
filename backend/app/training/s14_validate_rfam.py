@@ -23,7 +23,7 @@ is reported rather than quietly removed from the denominator — Rfam sequences 
 codes that bacterial reference FASTA mostly do not.
 
 Usage:
-    python -m app.training.s14_validate_rfam --run app/training/runs/full_20261222_1850
+    python -m app.training.s14_validate_rfam --run app/training/runs/<date>_<time>/full
     python -m app.training.s14_validate_rfam --model PATH --out DIR
 """
 

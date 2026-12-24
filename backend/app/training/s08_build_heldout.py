@@ -20,7 +20,7 @@ The records are streamed, not parsed into memory, because the complete coding FA
 
 Run it from ``backend/``::
 
-    python -m app.training.s08_build_heldout --run app/training/runs/full_20261222_1850
+    python -m app.training.s08_build_heldout --run app/training/runs/<date>_<time>/full
     python -m app.training.s08_build_heldout --n-per-class 100 --coding app/training/datasets/cRNA_sample_seed2027.fasta
 """
 import argparse
@@ -132,7 +132,7 @@ def truth_path(fasta: Path) -> Path:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", type=Path, default=None,
-                        help="a finished run (default: the newest finished full_*)")
+                        help="a finished run (default: the newest finished full run)")
     parser.add_argument("--model", default="xgboost", help="whose per-species table names the species")
     parser.add_argument("--ncrna", type=Path, default=DATA / "ncRNA.fasta")
     parser.add_argument("--coding", type=Path, default=DATA / "cRNA_full.fasta")
@@ -149,9 +149,9 @@ def main(argv=None) -> int:
     # The menu passes --run with whatever was typed, so an empty answer means "choose for me".
     run_dir = args.run if args.run and str(args.run) not in ("", ".") else None
     if run_dir is None:
-        runs = finished_runs("full_*")
+        runs = finished_runs("full*")
         if not runs:
-            print("   no finished full_* run found; pass --run")
+            print("   no finished full run found; pass --run")
             return 1
         run_dir = runs[0]
         print(f"   no --run given, taking the newest finished run: {run_dir}")
