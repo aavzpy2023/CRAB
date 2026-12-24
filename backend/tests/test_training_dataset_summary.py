@@ -81,6 +81,35 @@ def test_a_declared_exclusion_is_counted_and_not_applied(tmp_path):
     assert len(tally.assemblies) == 4
 
 
+def test_every_unit_is_counted_on_both_sides_of_the_exclusion(tmp_path):
+    """Audit r3 N1: the sequence rows were net of the exclusion and the unit rows were not.
+
+    An exclusion names an assembly, so the three units do not all move together: E. coli keeps two
+    assemblies of its other strain, so the species survives while one assembly and one strain go.
+    """
+    exclude = frozenset({"Escherichia_coli_str_b"})
+    tally = tally_fasta(fasta(tmp_path / "nc.fa"), exclude)
+    assert (len(tally.assemblies), len(tally.kept_assemblies)) == (4, 3)
+    assert (len(tally.strains), len(tally.kept_strains)) == (3, 2)
+    assert (len(tally.species), len(tally.kept_species)) == (2, 2)
+
+
+def test_the_report_prints_both_sides_of_the_exclusion(tmp_path):
+    listed = tmp_path / "excluded.txt"
+    listed.write_text("# the engineered strain\nEscherichia_coli_str_b\n")
+    out = tmp_path / "summary.txt"
+    assert main(["--ncrna", str(fasta(tmp_path / "nc.fa", suffix="ncrna.fa_strain1.fa")),
+                 "--coding", str(fasta(tmp_path / "cds.fa")), "--out", str(out),
+                 "--exclude-file", str(listed)]) == 0
+    counted = rows(out)
+    assert counted["dropped by the exclusions"] == 2
+    assert counted["remaining"] == 6
+    assert counted["genome assemblies"] == 4
+    assert counted["genome assemblies remaining"] == 3
+    assert counted["strain designations remaining"] == 2
+    assert counted["binomial species remaining"] == 2
+
+
 def test_the_strain_of_a_label_without_an_accession_is_the_label(tmp_path):
     assert strain_from_label("Escherichia_coli_str_k_12_gca_000001") == "Escherichia_coli_str_k_12"
     assert strain_from_label("Escherichia_coli") == "Escherichia_coli"

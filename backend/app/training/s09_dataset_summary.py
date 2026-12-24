@@ -13,6 +13,13 @@ The units, from coarse to fine:
 - **genome assembly** (``..._gca_000005845``) is one Ensembl record, and one downloaded FASTA.
 - **sequence** is one record inside a FASTA.
 
+A declared exclusion is counted, not applied: the source FASTA is described as it is, and the report
+says what the exclusion would remove. Because the paper quotes both sides, every unit is printed
+twice when an exclusion is declared — over the whole file, and ``remaining`` over the records that
+actually train. An exclusion names an assembly, so a species that keeps other assemblies survives
+while its assembly and strain counts fall; quoting a unit without saying which side it is on is the
+mistake this step exists to prevent.
+
 Two stages of the pipeline can be summarised. Point ``--ncrna`` and ``--coding`` at the FASTA that
 train the model to describe the data as used. Point ``--dir`` at a folder holding one FASTA per
 assembly, as the download leaves it, to describe the data as downloaded: there the counts come from
@@ -109,9 +116,17 @@ class Tally:
         self.strains: Set[str] = set()
         self.species: Set[str] = set()
         self.accessions: Set[str] = set()
+        # The same three units over the records a declared exclusion leaves behind. Counted
+        # separately because an exclusion names an assembly, so a strain or a species can lose one
+        # assembly and keep others: the survivors cannot be derived by subtracting one.
+        self.kept_assemblies: Set[str] = set()
+        self.kept_strains: Set[str] = set()
+        self.kept_species: Set[str] = set()
 
-    def add_label(self, label: Optional[str]) -> None:
+    def add_label(self, label: Optional[str], excluded: bool = False) -> None:
         self.records += 1
+        if excluded:
+            self.excluded += 1
         if not label:
             self.unparsed += 1
             return
@@ -125,6 +140,18 @@ class Tally:
         accession = gca_from_label(label)
         if accession:
             self.accessions.add(accession)
+        if not excluded:
+            self.kept_assemblies.add(label)
+            if strain:
+                self.kept_strains.add(strain)
+            if species:
+                self.kept_species.add(species)
+
+    def units(self) -> List[tuple]:
+        """Each unit as ``(name, over every record, over the records that remain)``."""
+        return [("genome assemblies", self.assemblies, self.kept_assemblies),
+                ("strain designations", self.strains, self.kept_strains),
+                ("binomial species", self.species, self.kept_species)]
 
     def lines(self) -> List[str]:
         out = [f"{self.kind}: {self.source}"]
@@ -135,9 +162,12 @@ class Tally:
             out.append(_row("remaining", self.records - self.excluded))
         if self.unparsed:
             out.append(_row("without a readable label", self.unparsed))
-        out.append(_row("genome assemblies", len(self.assemblies)))
-        out.append(_row("strain designations", len(self.strains)))
-        out.append(_row("binomial species", len(self.species)))
+        for name, every, kept in self.units():
+            out.append(_row(name, len(every)))
+            # The sequence rows above are already net of the exclusion, so without this the block
+            # would carry two numbers from either side of the same filter and say which for neither.
+            if self.excluded:
+                out.append(_row(f"{name} remaining", len(kept)))
         return out
 
 
@@ -157,13 +187,15 @@ def iter_headers(path: Path) -> Iterable[str]:
 
 
 def tally_fasta(path: Path, exclude: frozenset = frozenset()) -> Tally:
-    """Count one FASTA. ``exclude`` is counted, not applied: the report says what it would remove."""
+    """Count one FASTA. ``exclude`` is counted, not applied: the report says what it would remove.
+
+    Every unit is counted twice, over the whole file and over what the exclusion leaves, because the
+    paper quotes both: the collection as downloaded and the records that actually train.
+    """
     tally = Tally(str(path), "FASTA")
     for header in iter_headers(path):
         label = assembly_from_header(header)
-        tally.add_label(label)
-        if exclude and is_excluded(label, exclude):
-            tally.excluded += 1
+        tally.add_label(label, excluded=bool(exclude) and is_excluded(label, exclude))
     return tally
 
 
@@ -191,13 +223,25 @@ def combined_lines(tallies: List[Tally], kind: str, title: str) -> List[str]:
     group = [t for t in tallies if t.kind == kind]
     if len(group) < 2:
         return []
-    out = [title, _row("sequences" if kind == "FASTA" else "files", sum(t.records for t in group))]
-    for name, attr in (("genome assemblies", "assemblies"), ("strain designations", "strains"),
-                       ("binomial species", "species")):
+    records = sum(t.records for t in group)
+    dropped = sum(t.excluded for t in group)
+    out = [title, _row("sequences" if kind == "FASTA" else "files", records)]
+    # Without these the total would be the only figure in the report on the wrong side of the
+    # exclusion, sitting under per-file blocks that each end at a remaining.
+    if dropped:
+        out.append(_row("dropped by the exclusions", dropped))
+        out.append(_row("remaining", records - dropped))
+    for name, attr, kept_attr in (("genome assemblies", "assemblies", "kept_assemblies"),
+                                  ("strain designations", "strains", "kept_strains"),
+                                  ("binomial species", "species", "kept_species")):
         union: Set[str] = set()
+        kept_union: Set[str] = set()
         for tally in group:
             union |= getattr(tally, attr)
+            kept_union |= getattr(tally, kept_attr)
         out.append(_row(name, len(union)))
+        if dropped:
+            out.append(_row(f"{name} remaining", len(kept_union)))
     if len(group) == 2:
         first, second = group
         out.append(_row("species in both", len(first.species & second.species)))
