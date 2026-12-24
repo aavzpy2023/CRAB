@@ -122,6 +122,11 @@ def cpc2_scores(fasta: Path, out_prefix: Path, cpc2_home: Path, python: str) -> 
                          "    Download the Python 3 release and compile its bundled libsvm:\n"
                          "    https://github.com/gao-lab/CPC2_standalone/releases (v1.0.1)")
     env = {**os.environ, "CPC_HOME": str(cpc2_home)}
+    # Absolute, because this runs from CPC2's own folder: its libsvm is found by a path relative to
+    # the script, so the command cannot keep the caller's working directory. A relative --run, which
+    # is how every step is invoked from backend/, otherwise reaches CPC2 as a path under its own
+    # folder and it stops with "is not a file" (measured 2026-12-24, end-to-end run 20261223_2012).
+    fasta, out_prefix = fasta.resolve(), out_prefix.resolve()
     run([python, str(script), "-i", str(fasta), "-o", str(out_prefix)], cwd=cpc2_home, env=env)
     table = pd.read_csv(f"{out_prefix}.txt", sep="\t")
     table = table.rename(columns={table.columns[0]: "id"})

@@ -221,3 +221,30 @@ def test_cpat_is_given_its_own_folder_on_path_so_it_can_find_rscript(tmp_path):
 
     assert env["PATH"].split(":")[0] == str(tmp_path / "envs" / "crabtools" / "bin")
     assert len(env["PATH"].split(":")) > 1  # the inherited PATH is kept behind it
+
+
+def test_cpc2_is_given_absolute_paths_because_it_runs_from_its_own_folder(tmp_path, monkeypatch):
+    """CPC2 is launched with its own directory as the working directory, so it resolves a relative
+    path against that and stops with "is not a file" -- which is how steps 12 and 13 of the
+    2026-12-24 end-to-end run died, both having been given a relative --run."""
+    from pathlib import Path
+
+    import app.training.modules.coding_tools as ct
+
+    home = tmp_path / "CPC2_standalone-1.0.1"
+    (home / "bin").mkdir(parents=True)
+    (home / "bin" / "CPC2.py").write_text("")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "seqs.fasta").write_text(">a\nACGT\n")
+    (tmp_path / "run" / "out.txt").write_text("id\tcoding_probability\tlabel\na\t0.9\tcoding\n")
+
+    seen = {}
+    monkeypatch.setattr(ct, "run", lambda command, cwd=None, env=None: seen.update(command=command))
+
+    ct.cpc2_scores(Path("run/seqs.fasta"), Path("run/out"), home, "python")
+
+    given = {arg for arg in seen["command"] if "run/" in arg}
+    assert given, seen["command"]
+    for arg in given:
+        assert Path(arg).is_absolute(), f"CPC2 cannot resolve {arg} from {home}"
