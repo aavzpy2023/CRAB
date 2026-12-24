@@ -98,8 +98,8 @@ ARTIFACTS: Tuple[Artifact, ...] = (
              "the co-author, 13-18 December 2026", "s14, s14_1",
              note="region table, clustered FASTA, BLASTN exclusions, her Infernal summaries"),
     Artifact("app/training/datasets/clustering", "folder", "zenodo",
-             "the co-author's CD-HIT passes, April 2026", "s09 --clstr",
-             note="six files are tracked; per_species/ is the 44 MB that are not"),
+             "the co-author's CD-HIT passes, April 2026", "s09 --clstr, s17",
+             note="eight files are tracked; per_species/ is the 44 MB that are not"),
     # ----- already published with the code -----
     Artifact("app/models/Bacteria.pkl", "file", "repo", "s06_train_full", "the API",
              note="the deployed model, cutoff in Bacteria.json"),
@@ -107,6 +107,9 @@ ARTIFACTS: Tuple[Artifact, ...] = (
              "Ensembl Bacteria", "nothing; it is the evidence of release 62"),
     Artifact("app/training/datasets/archaeal_assemblies_removed.txt", "file", "repo",
              "the co-author", "s09 --check-gca", note="the 73 assemblies the paper says were excluded"),
+    Artifact("app/training/datasets/species_taxonomy.csv", "file", "repo",
+             "s16_taxonomy_figure --taxdump", "s16_taxonomy_figure",
+             note="NCBI lineage of each training species; the dump it came from is in .meta.json"),
     Artifact(RUN, "folder", "repo", "the whole chain, 2026-12-23", "the manuscript",
              note="results, models and figures. Its measured size and digest cover the ignored "
                   "files sitting inside it too, so they move without the tracked ~20 MB changing"),

@@ -1,0 +1,25 @@
+CRAB dataset summary
+written 2026-12-24 11:02
+
+CD-HIT reports: app/training/datasets/clustering/coding/per_species
+  reports read                            857
+  input sequences                  28,746,889
+  clusters                          6,605,470
+  representatives kept              6,605,470
+  of archaeoglobus
+    reports read                              1
+    input sequences                       2,645
+    clusters                              2,619
+    representatives kept                  2,619
+  leaving
+    reports read                            856
+    input sequences                  28,744,244
+    clusters                          6,602,851
+    representatives kept              6,602,851
+
+CD-HIT reports: app/training/datasets/clustering/coding/CDS_final.fasta.clstr
+  reports read                              1
+  input sequences                   6,602,851
+  clusters                          4,254,378
+  representatives kept              4,254,378
+

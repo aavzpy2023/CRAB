@@ -7,6 +7,11 @@ This is the one command that reproduces the experiment end to end:
     4. search the hyper-parameters               (s04_tune)
     5. fit the three models and compare them     (s05_fit_compare)
     6. train the winner on the whole dataset     (s06_train_full)
+   16. draw the taxonomy figure of that run      (s16_taxonomy_figure)
+   17. draw the workflow figure of that run      (s17_workflow_figure)
+
+The figures close the chain so that they always show the data of the run just made. They take seconds
+and each can be redrawn on its own at any time, from the menu or by its own command.
 
 Step 1, the audit of the external set, is deliberately not here: it is what decides the content of
 step 2, so a person reads its report and then edits the exclusions. Step 7 is not here either, since
@@ -56,6 +61,8 @@ CHAIN = (
     ("4", "search the hyper-parameters", "s04_tune"),
     ("5", "fit and compare the models", "s05_fit_compare"),
     ("6", "train the winner on everything", "s06_train_full"),
+    ("16", "draw the taxonomy figure", "s16_taxonomy_figure"),
+    ("17", "draw the workflow figure", "s17_workflow_figure"),
 )
 
 
@@ -71,13 +78,17 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path) -> list:
         return ["--seed", str(seed)]
     if module == "s05_fit_compare":
         return ["--n-jobs", str(jobs), "--run", str(launch)]
+    if module == "s16_taxonomy_figure":
+        return ["--run", str(launch / "full")]
+    if module == "s17_workflow_figure":
+        return ["--run", str(launch)]
     return []
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--until", default="6", choices=[n for n, _, _ in CHAIN],
-                        help="last step to run (default: 6, the whole protocol)")
+    parser.add_argument("--until", default=CHAIN[-1][0], choices=[n for n, _, _ in CHAIN],
+                        help="last step to run (default: all of them)")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--n-jobs", type=int, default=None)
     parser.add_argument("--run", type=Path, default=None,
@@ -97,7 +108,7 @@ def main(argv=None) -> int:
     # before the chain starts — a script that scores the trained model afterwards — names it with
     # --run instead of reading it back out of this output.
     target = args.run or RUNS / stamp()
-    planned = [row for row in CHAIN if row[0] <= args.until]
+    planned = CHAIN[:[n for n, _, _ in CHAIN].index(args.until) + 1]
     print(f"   seed {args.seed} | {jobs} threads")
     print(f"   everything of this launch goes under {target}/")
     for number, label, module in planned:

@@ -50,21 +50,31 @@ Regenerate it from `backend/`:
         --clstr-genus archaeoglobus --clstr-genus methanosarcina --clstr-genus pyrococcus \
         --out app/training/datasets/clustering/clustering_chain_ncrna.txt
 
-## The coding side is not here
+## The coding side
 
 Its reports are 1.6 GB, so they stay on the work PC (SSH `fd-andrey`) under
-`/media/ProRNALab/NE/NE1/xgboostbacterias/todos_ncrnas/ncRNA_top3/clustermrnas/detalles/`:
+`/media/ProRNALab/NE/NE1/xgboostbacterias/todos_ncrnas/ncRNA_top3/clustermrnas/detalles/`. Step 9
+read them there on 2026-12-24 and `clustering_chain_coding.txt` is its report:
 
 - 857 per-species reports: 28,746,889 retrieved → 6,605,470 representatives.
+- Between the two passes, only *Archaeoglobus fulgidus* was removed (2,645 → 2,619 representatives):
+  the other 11 archaeal species never had their coding sequences clustered at all.
 - `CDS_final.fasta.clstr`, 328 MB, SHA-256 `a8e4fef1be125de1440d4f4cce0103009106c09e3fa7e316342c6509d4423ec4`,
   the pooled pass: 6,602,851 → **4,254,378**, which is `cRNA_full.fasta`.
-- Between the two, only *Archaeoglobus fulgidus* was removed (2,645 → 2,619 representatives): the
-  other 11 archaeal species never had their coding sequences clustered at all.
 
-Those four figures were measured on 2026-12-24 with `awk` over the same `*.clstr`, not yet with step
-9, because the work PC could not be pulled while it was drawing the SHAP figures. Rerun the command
-above there, with `--clstr .../clustermrnas/detalles` and `--clstr-genus archaeoglobus`, and commit
-the result as `clustering_chain_coding.txt`; the numbers must come out unchanged.
+**That folder holds the pooled report beside the per-species ones**, so `--clstr` on the folder as it
+is adds both passes together (35,349,740 sequences). Link the 857 reports into a folder of their own
+first, `coding/per_species/`, and then:
+
+    python -m app.training.s09_dataset_summary --no-fasta \
+        --clstr app/training/datasets/clustering/coding/per_species \
+        --clstr app/training/datasets/clustering/coding/CDS_final.fasta.clstr \
+        --clstr-genus archaeoglobus \
+        --out app/training/datasets/clustering/clustering_chain_coding.txt
+
+`assemblies_retrieved.txt` counts her 856 input FASTA of bacterial ncRNA (`clusterncrnas/fastas_inicial/`
+on the same disk) with step 9's `tally_fasta`, file by file. It is the only record of the 5,644
+assemblies: the CD-HIT reports cut every header before the assembly name.
 
 ## Files
 
@@ -78,4 +88,5 @@ checked after any transfer:
 - `cdhit_banner.txt` — the version and the pooled command, transcribed from logs we cannot read.
 - `ncrna/ncrnas_final.fasta.clstr` — the pooled ncRNA pass, 4 MB, tracked.
 - `ncrna/per_species/` — her 868 per-species ncRNA reports, 44 MB, git-ignored.
-- `clustering_chain_ncrna.txt` — step 9's report, tracked.
+- `clustering_chain_ncrna.txt`, `clustering_chain_coding.txt` — step 9's reports, tracked.
+- `assemblies_retrieved.txt` — assemblies, strains and species behind the retrieved ncRNA, tracked.

@@ -1,0 +1,9 @@
+{
+  "source": "NCBI Taxonomy, new_taxdump",
+  "rankedlineage_dated": "2026-12-24",
+  "rankedlineage_sha256": "b9f7a243ca6c157bec0af6744b678dd11b53cc0b72111a108092c407079917dd",
+  "assemblies_from": [
+    "ncRNA.fasta",
+    "cRNA_sample_seed2027.fasta"
+  ]
+}

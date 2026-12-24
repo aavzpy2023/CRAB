@@ -1,0 +1,7 @@
+CRAB dataset summary
+
+FASTA: clusterncrnas/fastas_inicial (856 files, archaea already removed)
+  sequences                           911,225
+  genome assemblies                     5,644
+  strain designations                   1,905
+  binomial species                        860

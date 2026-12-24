@@ -17,7 +17,9 @@ each time, so after one pass through the menu you know how to run any piece of i
     s06  train the winner on the whole dataset
     s07  score the external validation set with a trained model
     s08  build a test FASTA from the species a run never trained on
-    s00  all of 2 to 6, in order, without asking
+    s16  draw the taxonomy of the training species
+    s17  draw the workflow that built the training data
+    s00  all of 2 to 6 and then 16 and 17, in order, without asking
 
 The order matters and the menu follows it. What each step needs from the one before is stated in
 that step's own file, at the top.
@@ -59,7 +61,9 @@ MENU: List[Tuple[str, str, str]] = [
     ("14", "score the Rfam validation set with CRAB", "s14_validate_rfam"),
     ("14.1", "count the Rfam validation set per RNA category", "s14_1_rfam_benchmark"),
     ("15", "inventory the artefacts behind the paper's numbers", "s15_artifact_inventory"),
-    ("0", "run steps 2 to 6 in order", "s00_run_all"),
+    ("16", "draw the taxonomy of the training species", "s16_taxonomy_figure"),
+    ("17", "draw the workflow that built the training data", "s17_workflow_figure"),
+    ("0", "run steps 2 to 6 in order, then draw the taxonomy and workflow figures", "s00_run_all"),
 ]
 
 
@@ -79,7 +83,7 @@ def ask_arguments(module: str) -> List[str]:
     if module == "s02_exclude_overlap" and confirm("Count what the exclusions remove? (reads the FASTA)", "no"):
         argv += ["--check"]
     if module == "s00_run_all":
-        argv += ["--until", ask_choice("Last step to run", "6", ("2", "3", "4", "5", "6"))]
+        argv += ["--until", ask_choice("Last step to run", "17", ("2", "3", "4", "5", "6", "16", "17"))]
     if module == "s01_1_scan_full_cds":
         argv += ["--external-dir", ask("Folder of the external set", "app/training/datasets/ncRNA_top1"),
                  "--coding", ask("Path to the COMPLETE coding FASTA", "app/training/datasets/cRNA_full.fasta"),
@@ -104,6 +108,13 @@ def ask_arguments(module: str) -> List[str]:
                  "--venue", ask("Journal, for the column width (default is 85 mm)", "default"),
                  "--palette", ask_choice("Colour scale ('all' draws one set per palette to compare)",
                                          DEFAULT_PALETTE, (*sorted(PALETTES), "all"))]
+    if module == "s16_taxonomy_figure":
+        run = ask("Run folder whose species to draw (empty for the newest full run)", "")
+        dump = ask("Folder with NCBI's new_taxdump (empty to reuse the lineages already saved)", "")
+        argv += (["--run", run] if run else []) + (["--taxdump", dump] if dump else [])
+    if module == "s17_workflow_figure":
+        run = ask("Launch folder holding full/ and balanced_fit/ (empty for the newest)", "")
+        argv += ["--run", run] if run else []
     if module == "s12_compare_tools_cpc2_cpat":
         from app.training.s12_compare_tools_cpc2_cpat import TOOLS
         argv += ["--run", ask("Run folder to write the comparison beside", "")]
