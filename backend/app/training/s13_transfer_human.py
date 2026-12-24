@@ -248,7 +248,7 @@ def main(argv=None) -> int:
                                               args.cpat_home)
             cutoff, how = cross_validated_cutoff(records, coding_fa, noncoding_fa, work,
                                                  args.cpat_home, args.cpat_cutoff_folds,
-                                                 DEFAULT_SEED)
+                                                 DEFAULT_SEED, keep=out)
             note = "bacterial model, rebuilt here"
             provenance["tools"]["CPAT"] = {"sequences": len(records), "cutoff": cutoff,
                                            "cutoff_from": how}

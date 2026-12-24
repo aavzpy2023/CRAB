@@ -211,7 +211,7 @@ def main(argv=None) -> int:
                       "species, so it rests on sequences its model has not seen")
                 cutoff, how = cross_validated_cutoff(records, coding_fa, noncoding_fa, work,
                                                      args.cpat_home, args.cpat_cutoff_folds,
-                                                     DEFAULT_SEED)
+                                                     DEFAULT_SEED, keep=out)
                 how["rule"] = "sensitivity == specificity on out-of-fold coding probabilities"
             else:
                 train_scores = cpat_scores(merged(coding_fa, noncoding_fa, work / "cpat_train.fa"),

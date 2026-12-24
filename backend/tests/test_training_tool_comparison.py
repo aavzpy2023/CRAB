@@ -190,6 +190,13 @@ def test_the_cutoff_comes_from_folds_no_model_of_which_saw_the_species(tmp_path,
                    "out_of_fold": str(work / "cpat_out_of_fold.csv")}
     assert not list(work.glob("cpat_fold*")), "the per-fold sequence files were left behind"
 
+    # Audit r3 R5: work/ is gitignored scratch, so the step keeps the one table that is evidence.
+    kept = tmp_path / "step"
+    _, how_kept = s12.cross_validated_cutoff(records, paths["coding"], paths["noncoding"],
+                                             work, tmp_path / "bin", folds=3, seed=7, keep=kept)
+    assert how_kept["out_of_fold"] == str(kept / "cpat_out_of_fold.csv")
+    assert (kept / "cpat_out_of_fold.csv").is_file()
+
 
 def test_cpat_without_r_is_caught_where_it_happens_and_not_minutes_later(tmp_path, monkeypatch):
     """CPAT reports success with no R and writes no model; the step must not believe it.

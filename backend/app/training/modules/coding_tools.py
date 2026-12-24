@@ -213,7 +213,8 @@ def read_generated(path: Path) -> Dict[str, str]:
 
 
 def cross_validated_cutoff(records: pd.DataFrame, coding: Path, noncoding: Path, work: Path,
-                           cpat_home: Path, folds: int, seed: int) -> Tuple[float, Dict]:
+                           cpat_home: Path, folds: int, seed: int,
+                           keep: Optional[Path] = None) -> Tuple[float, Dict]:
     """CPAT's cutoff from out-of-fold probabilities, the way its authors derive theirs.
 
     The cutoff decides CPAT's F1 and MCC, so taking it from the collections the model was just
@@ -221,6 +222,10 @@ def cross_validated_cutoff(records: pd.DataFrame, coding: Path, noncoding: Path,
     theirs from a ten-fold cross-validation; the folds are grouped by species here, as CRAB's own
     threshold is, which is the harder split and keeps the one number that is tuned per tool from
     being tuned under two different rules.
+
+    ``keep`` is where the out-of-fold table goes. It is the only record of how the cutoff was
+    reached, so it belongs with the step's results and not in ``work``, which is scratch the
+    repository does not keep.
     """
     sequences = {**read_generated(coding), **read_generated(noncoding)}
     y = (records["kind"] == "noncoding").to_numpy().astype(int)
@@ -257,10 +262,13 @@ def cross_validated_cutoff(records: pd.DataFrame, coding: Path, noncoding: Path,
                          "from no fold, so the cutoff would rest on part of the collection")
     frame = records.assign(fold=records["id"].map(membership).to_numpy(),
                            coding_prob=probabilities.to_numpy())
-    frame.to_csv(work / "cpat_out_of_fold.csv", index=False)
+    destination = (keep or work)
+    destination.mkdir(parents=True, exist_ok=True)
+    out_of_fold = destination / "cpat_out_of_fold.csv"
+    frame.to_csv(out_of_fold, index=False)
     cutoff = equal_sensitivity_cutoff(y, probabilities.to_numpy())
     return cutoff, {"folds": folds, "seed": seed, "grouped_by": "species",
-                    "out_of_fold": str(work / "cpat_out_of_fold.csv")}
+                    "out_of_fold": str(out_of_fold)}
 
 
 def merged(coding: Path, noncoding: Path, target: Path) -> Path:
