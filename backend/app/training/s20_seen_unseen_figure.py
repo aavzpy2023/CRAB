@@ -1,7 +1,8 @@
 """Step 20: does CRAB lose F1 on species its training never saw?
 
 One box per group, seen and unseen, with a point per external species, after the co-author's figure,
-and the Mann-Whitney U test (two-sided) between the two groups. Everything comes from step 7's
+and the Mann-Whitney U test (two-sided) between the two groups. The axis is split: nearly every
+species is above 0.9, so that part is enlarged and the rest is compressed below it. Everything comes from step 7's
 ``external_validation.csv``, including which species training saw, which depends on the model.
 
 The numbers the text quotes go beside the figure, in ``seen_unseen_f1.csv``. A large p there means
@@ -35,6 +36,9 @@ STEP = "s20"
 
 #: Value of ``seen_in_training``, name and box colour of each group, left to right.
 GROUPS = ((True, "Seen", "#56B4E9"), (False, "Unseen", "#E69F00"))
+
+#: Where the enlarged part of the axis starts. The two parts meet here, so no F1 can fall between them.
+SPLIT = 0.88
 
 
 def load_scores(path: Path):
@@ -76,12 +80,11 @@ def below_whisker(group):
     return group[group["f1"] < q1 - 1.5 * (q3 - q1)].sort_values("f1")
 
 
-def figure_groups(table, out: Path, source: Path, venue: str) -> Path:
+def draw_groups(ax, table, low: float, high: float) -> None:
+    """Both groups on one part of the axis, naming only the species that fall in it."""
     import numpy as np
 
-    fig, ax = ps.figure(width="onehalf", height=0.72, venue=venue)
-    labels = []
-    for at, (seen, name, colour) in enumerate(GROUPS):
+    for at, (seen, _, colour) in enumerate(GROUPS):
         group = table[table["seen_in_training"] == seen].sort_values("f1")
         ax.boxplot(group["f1"], positions=[at], widths=0.5, patch_artist=True, showfliers=False,
                    boxprops={"facecolor": colour, "alpha": 0.55, "linewidth": 0.8},
@@ -90,22 +93,44 @@ def figure_groups(table, out: Path, source: Path, venue: str) -> Path:
         # Neighbours in F1 go to different columns, so they do not hide each other and nothing is random.
         shift = ((np.arange(len(group)) * 3) % 7 - 3) * 0.06
         archaeon = group["species"].isin(ARCHAEA).to_numpy()
-        for mask, marker, face in ((~archaeon, "o", "#333333"), (archaeon, "D", "white")):
+        here = group["f1"].between(low, high, inclusive="left").to_numpy()  # or the split cuts a marker in two
+        for mask, marker, face in ((here & ~archaeon, "o", "#333333"), (here & archaeon, "D", "white")):
             ax.scatter(at + shift[mask], group["f1"][mask], s=13, marker=marker, facecolor=face,
-                       edgecolor="#333333", linewidth=0.7, alpha=0.8, zorder=3,
+                       edgecolor="#333333", linewidth=0.7, alpha=0.8, zorder=3, clip_on=False,
                        label="Archaeon" if marker == "D" and mask.any() else None)
         for (_, row), dx in zip(below_whisker(group).iterrows(), shift):  # both start at the worst
-            ax.annotate(row["species"].replace("_", " "), (at + dx, row["f1"]), xytext=(4, -2),
-                        textcoords="offset points", va="top", fontsize=7, style="italic")
-        labels.append(f"{name} in training\n(n = {len(group)})")
-    ax.set_xticks(range(len(GROUPS)), labels)
+            if low <= row["f1"] < high:
+                ax.annotate(row["species"].replace("_", " "), (at + dx, row["f1"]), xytext=(5, 0),
+                            textcoords="offset points", va="center", fontsize=7, style="italic",
+                            bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6})
     ax.set_xlim(-0.5, len(GROUPS) - 0.25)
-    ax.set_ylim(0, 1.03)
-    ax.set_ylabel("F1-score")
     ax.grid(axis="y", linestyle="--", linewidth=0.5, alpha=0.5)
     ax.set_axisbelow(True)
+
+
+def figure_groups(table, out: Path, source: Path, venue: str) -> Path:
+    fig, (top, bottom) = ps.figure(width="onehalf", height=0.85, venue=venue, nrows=2, sharex=True,
+                                   gridspec_kw={"height_ratios": (2.2, 1)})
+    draw_groups(top, table, SPLIT, 2)
+    draw_groups(bottom, table, 0, SPLIT)
+    top.set_ylim(SPLIT, 1.005)
+    top.set_yticks([0.90, 0.92, 0.94, 0.96, 0.98, 1.00])
+    bottom.set_ylim(0, SPLIT)
+    bottom.set_yticks([0, 0.2, 0.4, 0.6, 0.8])
+    top.spines["bottom"].set_visible(False)
+    top.tick_params(axis="x", length=0)
+    slash = {"marker": [(-1, -0.6), (1, 0.6)], "markersize": 7, "linestyle": "none", "color": "black",
+             "markeredgewidth": 0.8, "clip_on": False}
+    top.plot([0], [0], transform=top.transAxes, **slash)
+    bottom.plot([0], [1], transform=bottom.transAxes, **slash)
+    sizes = table["seen_in_training"].value_counts()
+    bottom.set_xticks(range(len(GROUPS)),
+                      [f"{name} in training\n(n = {sizes[seen]})" for seen, name, _ in GROUPS])
+    fig.supylabel("F1-score", fontsize=top.yaxis.label.get_size())
     if table["species"].isin(ARCHAEA).any():
-        ax.legend(loc="lower left", handletextpad=0.1)
+        handles, names = top.get_legend_handles_labels()
+        more = bottom.get_legend_handles_labels()
+        bottom.legend((handles + more[0])[:1], (names + more[1])[:1], loc="lower left", handletextpad=0.1)
     return ps.save(fig, out / "fig_seen_unseen_f1.pdf", data=[str(source)],
                    rows=f"{len(table)} species", also=["png"])
 
