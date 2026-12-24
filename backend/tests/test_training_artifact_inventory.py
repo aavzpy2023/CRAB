@@ -8,8 +8,9 @@ declaration whose own fields are wrong.
 import json
 from pathlib import Path
 
-from app.training.s15_artifact_inventory import (ARTIFACTS, ORDER, RUN, Artifact, declaration_errors,
-                                                 digest_folder, measure, summary_lines)
+from app.training.modules.steps import RUNS, published_launch
+from app.training.s15_artifact_inventory import (ORDER, Artifact, artifacts_of, declaration_errors,
+                                                 digest_folder, main, measure, summary_lines)
 
 
 def test_an_absent_artifact_is_recorded_as_absent_and_not_skipped():
@@ -64,8 +65,9 @@ def test_a_declared_file_that_is_really_a_folder_is_a_declaration_error(tmp_path
 
 
 def test_the_shipped_declaration_is_itself_valid():
-    assert declaration_errors(ARTIFACTS) == []
-    assert {a.disposition for a in ARTIFACTS} <= set(ORDER)
+    shipped = artifacts_of(RUNS / published_launch())
+    assert declaration_errors(shipped) == []
+    assert {a.disposition for a in shipped} <= set(ORDER)
 
 
 def test_an_artifact_missing_with_no_host_is_called_out_and_one_with_a_host_is_not():
@@ -95,7 +97,26 @@ def test_the_published_model_is_the_one_of_the_run_the_paper_quotes():
     """The card names the run; the bytes and the cutoff prove it is that run's model."""
     backend = Path(__file__).resolve().parents[1]
     published = backend / "app" / "models" / "Bacteria.pkl"
-    quoted = backend / RUN / "full" / "models" / "xgboost_booster.pkl"
+    quoted = backend / RUNS / published_launch() / "full" / "models" / "xgboost_booster.pkl"
     assert published.read_bytes() == quoted.read_bytes()
     card = json.loads(published.with_suffix(".json").read_text(encoding="utf-8"))
     assert card["threshold"] == json.loads(quoted.with_suffix(".json").read_text(encoding="utf-8"))["threshold"]
+
+
+def test_the_inventory_sits_inside_its_run_and_does_not_count_itself(tmp_path, monkeypatch):
+    """Written twice over the same data it must say the same thing, or its digest proves nothing."""
+    monkeypatch.chdir(tmp_path)
+    launch = RUNS / "20260101_0000"
+    (launch / "full").mkdir(parents=True)
+    (launch / "full" / "results.csv").write_text("f1")
+    table = launch / "s15_artifact_inventory" / "artifacts_inventory.csv"
+    assert main(["--run", str(launch)]) == 0
+    first = table.read_text()
+    assert main(["--run", str(launch / "full")]) == 0  # the phase folder is accepted too
+    assert table.read_text() == first
+    assert f"{launch.as_posix()},folder,repo" in first
+
+
+def test_what_is_known_of_one_run_is_not_said_of_another():
+    large = [a for a in artifacts_of(RUNS / "20990101_0000") if "/full/" in a.path]
+    assert large and not any(a.host or "short name" in a.note for a in large)

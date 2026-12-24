@@ -29,9 +29,15 @@ on each machine and each one fills in its own view. A folder is summarised by it
 total bytes and a digest of its contents' digests, so the same folder on two machines can be
 compared without listing it file by file.
 
+**One inventory per run**, inside the run it describes (user decision, 2026-12-24), so each run
+keeps the digests of the data it was made from. Step 0 ends with it. The scoring steps (7 and 10 to
+14) come after that, so step 18 writes it again when the run is published: that one is complete, and
+is the one the Zenodo record follows.
+
 Run it from ``backend/``::
 
-    python -m app.training.s15_artifact_inventory
+    python -m app.training.s15_artifact_inventory                # the published run
+    python -m app.training.s15_artifact_inventory --run app/training/runs/<date>_<time>
     python -m app.training.s15_artifact_inventory --no-hash      # sizes only, no reading
 """
 import argparse
@@ -42,7 +48,7 @@ from pathlib import Path
 from typing import List, NamedTuple, Tuple
 
 try:
-    from app.training.modules.steps import RUNS, banner, published_launch, require_backend_cwd
+    from app.training.modules.steps import RUNS, banner, published_launch, require_backend_cwd, step_dir
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -60,9 +66,6 @@ WORK_PC = "fd-andrey:~/Projects/__GITHUB__aavzpy2023/CRAB/backend"
 
 #: The co-author's external disk, mounted only on the work PC.
 LAB_DISK = "fd-andrey:/media/ProRNALab/NE/NE1/xgboostbacterias"
-
-#: The run whose output the manuscript quotes: the published one, so step 18 moves the inventory too.
-RUN = f"app/training/runs/{published_launch(Path(__file__).resolve().parents[1] / 'models')}"
 
 
 class Artifact(NamedTuple):
@@ -100,8 +103,6 @@ ARTIFACTS: Tuple[Artifact, ...] = (
              "the co-author's CD-HIT passes, April 2026", "s09 --clstr, s17",
              note="eight files are tracked; per_species/ is the 44 MB that are not"),
     # ----- already published with the code -----
-    Artifact("app/models/Bacteria.pkl", "file", "repo", "s06_train_full", "the API",
-             note="the deployed model, cutoff in Bacteria.json"),
     Artifact("app/training/datasets/species_EnsemblBacteria.txt", "file", "repo",
              "Ensembl Bacteria", "nothing; it is the evidence of release 62"),
     Artifact("app/training/datasets/archaeal_assemblies_removed.txt", "file", "repo",
@@ -109,9 +110,6 @@ ARTIFACTS: Tuple[Artifact, ...] = (
     Artifact("app/training/datasets/species_taxonomy.csv", "file", "repo",
              "s16_taxonomy_figure --taxdump", "s16_taxonomy_figure",
              note="NCBI lineage of each training species; the dump it came from is in .meta.json"),
-    Artifact(RUN, "folder", "repo", "the whole chain, 2026-12-23", "the manuscript",
-             note="results, models and figures. Its measured size and digest cover the ignored "
-                  "files sitting inside it too, so they move without the tracked ~20 MB changing"),
     Artifact("app/samples/bacteria_heldout.fasta", "file", "repo", "s08_build_heldout",
              "the interface", note="120 records the model never trained on"),
     Artifact("app/training/datasets/external_audit/full_cds_matches.txt", "file", "repo",
@@ -125,15 +123,6 @@ ARTIFACTS: Tuple[Artifact, ...] = (
              note="12,121 records over the 170 species left wholly in test"),
     Artifact("app/training/datasets/excluded_assemblies.txt", "file", "rebuilt",
              "s02_exclude_overlap", "build-table, s09", note="holds Bacillus_subtilis_best7613"),
-    Artifact(f"{RUN}/full/s10_shap/shap_values.npz", "file", "rebuilt", "s10_shap", "s11_shap_figures",
-             host=WORK_PC, note="814 MB, there under the short name full/s10/; the figures are redrawn from it "
-                                "without recomputing SHAP"),
-    Artifact(f"{RUN}/full/s11_shap_figures/fig_shap_dependence.csv", "file", "rebuilt", "s11_shap_figures",
-             "nothing", note="502 MB, one row per sequence and panel; deletable at any time"),
-    Artifact(f"{RUN}/full/s12_compare_tools_cpc2_cpat/tools", "folder", "rebuilt", "s12_compare_tools_cpc2_cpat", "nothing",
-             host=WORK_PC, note="389 MB, there under the short name full/s12/: CPAT's rebuilt model and both tools' raw output"),
-    Artifact(f"{RUN}/full/s13_transfer_human/human", "folder", "rebuilt", "s13_transfer_human", "nothing",
-             host=WORK_PC, note="1.4 GB, there under the short name full/s13/: the human sequence map and both tools' raw output"),
     # ----- somebody else's: cite, do not redistribute -----
     Artifact("app/training/datasets/Homo_sapiens.GRCh38.ncrna.fa", "file", "external",
              "Ensembl release 115", "s13_transfer_human",
@@ -145,6 +134,45 @@ ARTIFACTS: Tuple[Artifact, ...] = (
              "the co-author's CD-HIT passes, April 2026", "s09 --clstr", host=LAB_DISK,
              note="1.6 GB of coding .clstr; the pooled one records 6,602,851 -> 4,254,378"),
 )
+
+#: What is known of one run only: where its large files stayed, and the names they have there.
+RUN_FILES_ELSEWHERE = {
+    "20261223_2012": {
+        "s10_shap/shap_values.npz": (WORK_PC, "814 MB, there under the short name full/s10/"),
+        "s12_compare_tools_cpc2_cpat/tools": (WORK_PC, "389 MB, there under the short name full/s12/"),
+        "s13_transfer_human/human": (WORK_PC, "1.4 GB, there under the short name full/s13/"),
+    },
+}
+
+
+def artifacts_of(launch: Path) -> Tuple[Artifact, ...]:
+    """The inputs every run shares, the published model, and what this run made."""
+    published = published_launch()
+    folder = RUNS / launch.name
+    elsewhere = RUN_FILES_ELSEWHERE.get(launch.name, {})
+
+    def remade(name: str, kind: str, read_by: str, note: str) -> Artifact:
+        host, where = elsewhere.get(name, ("", ""))
+        return Artifact(f"{folder.as_posix()}/full/{name}", kind, "rebuilt", name.split("/")[0], read_by,
+                        host=host, note=f"{note}; {where}" if where else note)
+
+    return ARTIFACTS + (
+        Artifact("app/models/Bacteria.pkl", "file", "repo", "s18_publish_run", "the API",
+                 note=f"the published model, from run {published or 'unknown'}; its cutoff is in Bacteria.json"),
+        Artifact(folder.as_posix(), "folder", "repo", "the whole chain",
+                 "the manuscript" if launch.name == published else "nothing; it is not the published run",
+                 note="results, models and figures. Its measured size and digest cover the ignored files "
+                      "sitting inside it too, and leave out this inventory"),
+        remade("s10_shap/shap_values.npz", "file", "s11_shap_figures",
+               "the figures are redrawn from it without recomputing SHAP"),
+        remade("s11_shap_figures/fig_shap_dependence.csv", "file", "nothing",
+               "one row per sequence and panel; deletable at any time"),
+        remade("s12_compare_tools_cpc2_cpat/tools", "folder", "nothing",
+               "CPAT's rebuilt model and both tools' raw output"),
+        remade("s13_transfer_human/human", "folder", "nothing",
+               "the human sequence map and both tools' raw output"),
+    )
+
 
 #: Columns of the inventory, measured ones after declared ones.
 FIELDS = ("path", "kind", "disposition", "written_by", "read_by", "host", "present", "files",
@@ -172,9 +200,12 @@ def digest_folder(path: Path, with_hash: bool = True) -> Tuple[int, int, str]:
 
     The digest hashes one ``<sha256>  <relative path>`` line per file, sorted, so it answers "is
     this the same folder" without the caller having to compare a listing. It changes if a file is
-    added, removed, renamed or edited.
+    added, removed, renamed or edited. This step's own folder is left out: it sits inside the run it
+    measures, and would change the digest every time it was written.
     """
-    files = sorted(p for p in path.rglob("*") if p.is_file())
+    own = Path(__file__).stem
+    files = sorted(p for p in path.rglob("*")
+                   if p.is_file() and own not in p.relative_to(path).parts)
     total = sum(p.stat().st_size for p in files)
     if not with_hash:
         return len(files), total, ""
@@ -251,16 +282,25 @@ def summary_lines(rows: List[dict]) -> List[str]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Inventory the artefacts behind the paper's numbers.")
+    parser.add_argument("--run", type=Path, default=None,
+                        help="the launch folder to inventory (default: the published run)")
     parser.add_argument("--no-hash", action="store_true",
                         help="record sizes only, without reading the files")
     parser.add_argument("--out", help="where to write the inventory "
-                                      "(default: app/training/runs/inventory/)")
+                                      "(default: <run>/s15_artifact_inventory/)")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
     banner(STEP, "artefact inventory")
 
-    errors = declaration_errors(ARTIFACTS)
+    launch = args.run or RUNS / published_launch()
+    if launch.name == "full":
+        launch = launch.parent
+    if launch.resolve().parent != RUNS.resolve() or not launch.is_dir():
+        raise SystemExit(f"{STEP}: {launch} is not a launch folder of {RUNS}/")
+    print(f"   run: {launch.name}")
+    artifacts = artifacts_of(launch)
+    errors = declaration_errors(artifacts)
     if errors:
         print("the declaration is wrong, so nothing was written:")
         for error in errors:
@@ -268,11 +308,11 @@ def main(argv=None) -> int:
         return 1
 
     rows = []
-    for artifact in ARTIFACTS:
+    for artifact in artifacts:
         print(f"measuring {artifact.path} ...")
         rows.append(measure(artifact, not args.no_hash))
 
-    folder = Path(args.out) if args.out else RUNS / "inventory"
+    folder = Path(args.out) if args.out else step_dir(launch, __file__)
     folder.mkdir(parents=True, exist_ok=True)
     table = folder / "artifacts_inventory.csv"
     with table.open("w", newline="", encoding="utf-8") as handle:
@@ -280,7 +320,7 @@ def main(argv=None) -> int:
         writer.writeheader()
         writer.writerows(rows)
 
-    report = summary_lines(rows)
+    report = [f"Run {launch.name}", *summary_lines(rows)]
     (folder / "artifacts_inventory.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
     print("\n".join(report))
     print(f"written to {table}")

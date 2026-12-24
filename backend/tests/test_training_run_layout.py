@@ -78,12 +78,13 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
             for _, _, module in s00.CHAIN}
     named = {module: argv[argv.index("--run") + 1] for module, argv in runs.items() if "--run" in argv}
     assert named.pop("s16_taxonomy_figure") == str(launch / "full")  # it reads a phase, not the launch
-    assert set(named) == {"s04_tune", "s05_fit_compare", "s06_train_full", "s17_workflow_figure"}
+    assert set(named) == {"s04_tune", "s05_fit_compare", "s06_train_full", "s17_workflow_figure",
+                          "s15_artifact_inventory"}
     assert set(named.values()) == {str(launch)}
 
 
 @pytest.mark.parametrize("until, expected", [("5", ["2", "3", "4", "5"]), ("6", ["2", "3", "4", "5", "6"]),
-                                             (None, ["2", "3", "4", "5", "6", "16", "17"])])
+                                             (None, ["2", "3", "4", "5", "6", "16", "17", "15"])])
 def test_until_follows_the_chain_and_not_the_spelling_of_the_number(backend, capsys, until, expected):
     """As text "16" sorts before "5", which would draw the figure of a run that was never trained."""
     assert s00.main(["--dry-run", *(["--until", until] if until else [])]) == 0

@@ -35,6 +35,8 @@ def test_publishing_moves_the_model_its_cutoff_and_the_name_together(launches):
     card = json.loads((MODELS / "Bacteria.json").read_text())
     assert (MODELS / "Bacteria.pkl").read_bytes() == b"20260202_0000"
     assert (card["threshold"], card["run"], card["organism"]) == (0.6, "20260202_0000", "Bacteria")
+    inventory = (new / "s15_artifact_inventory" / "artifacts_inventory.csv").read_text()
+    assert "from run 20260202_0000" in inventory  # written after the card, so it names the new run
 
 
 def test_nothing_is_published_without_an_answer(launches, monkeypatch):

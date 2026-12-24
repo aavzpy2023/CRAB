@@ -60,11 +60,11 @@ MENU: List[Tuple[str, str, str]] = [
     ("13", "score Homo sapiens with CRAB, CPAT and CPC2", "s13_transfer_human"),
     ("14", "score the Rfam validation set with CRAB", "s14_validate_rfam"),
     ("14.1", "count the Rfam validation set per RNA category", "s14_1_rfam_benchmark"),
-    ("15", "inventory the artefacts behind the paper's numbers", "s15_artifact_inventory"),
+    ("15", "inventory the data and the artefacts of one run", "s15_artifact_inventory"),
     ("16", "draw the taxonomy of the training species", "s16_taxonomy_figure"),
     ("17", "draw the workflow that built the training data", "s17_workflow_figure"),
     ("18", "publish a run: the web's model and the paper's run of record", "s18_publish_run"),
-    ("0", "run steps 2 to 6 in order, then draw the taxonomy and workflow figures", "s00_run_all"),
+    ("0", "run steps 2 to 6 in order, then the taxonomy and workflow figures and the inventory", "s00_run_all"),
 ]
 
 
@@ -84,7 +84,7 @@ def ask_arguments(module: str) -> List[str]:
     if module == "s02_exclude_overlap" and confirm("Count what the exclusions remove? (reads the FASTA)", "no"):
         argv += ["--check"]
     if module == "s00_run_all":
-        argv += ["--until", ask_choice("Last step to run", "17", ("2", "3", "4", "5", "6", "16", "17"))]
+        argv += ["--until", ask_choice("Last step to run", "15", ("2", "3", "4", "5", "6", "16", "17", "15"))]
     if module == "s01_1_scan_full_cds":
         argv += ["--external-dir", ask("Folder of the external set", "app/training/datasets/ncRNA_top1"),
                  "--coding", ask("Path to the COMPLETE coding FASTA", "app/training/datasets/cRNA_full.fasta"),
@@ -115,6 +115,9 @@ def ask_arguments(module: str) -> List[str]:
         argv += (["--run", run] if run else []) + (["--taxdump", dump] if dump else [])
     if module == "s17_workflow_figure":
         run = ask("Launch folder holding full/ and balanced_fit/ (empty for the newest)", "")
+        argv += ["--run", run] if run else []
+    if module == "s15_artifact_inventory":
+        run = ask("Launch folder to inventory (empty for the published run)", "")
         argv += ["--run", run] if run else []
     if module == "s18_publish_run":
         run = ask("Launch folder to publish (empty for the newest finished one)", "")

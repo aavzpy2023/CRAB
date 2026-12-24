@@ -9,6 +9,7 @@ This is the one command that reproduces the experiment end to end:
     6. train the winner on the whole dataset     (s06_train_full)
    16. draw the taxonomy figure of that run      (s16_taxonomy_figure)
    17. draw the workflow figure of that run      (s17_workflow_figure)
+   15. inventory the data and the run            (s15_artifact_inventory)
 
 The figures close the chain so that they always show the data of the run just made. They take seconds
 and each can be redrawn on its own at any time, from the menu or by its own command.
@@ -64,6 +65,7 @@ CHAIN = (
     ("6", "train the winner on everything", "s06_train_full"),
     ("16", "draw the taxonomy figure", "s16_taxonomy_figure"),
     ("17", "draw the workflow figure", "s17_workflow_figure"),
+    ("15", "inventory the data and the run", "s15_artifact_inventory"),
 )
 
 
@@ -81,7 +83,7 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path) -> list:
         return ["--n-jobs", str(jobs), "--run", str(launch)]
     if module == "s16_taxonomy_figure":
         return ["--run", str(launch / "full")]
-    if module == "s17_workflow_figure":
+    if module in ("s17_workflow_figure", "s15_artifact_inventory"):
         return ["--run", str(launch)]
     return []
 
