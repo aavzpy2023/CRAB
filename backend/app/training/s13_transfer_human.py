@@ -169,7 +169,7 @@ def main(argv=None) -> int:
                         help="score with this model instead of a run's (its .json sidecar must "
                              "sit beside it, since the cutoff is never guessed)")
     parser.add_argument("--out", type=Path, default=None,
-                        help="where the table is written (default: <run>/s13)")
+                        help="where the table is written (default: <run>/s13_transfer_human)")
     parser.add_argument("--work", type=Path, default=None, help="scratch for the tools' own files")
     parser.add_argument("--only", choices=TOOLS, default=None, help="run a single tool")
     parser.add_argument("--train-ncrna", type=Path, default=DATA / "ncRNA.fasta",
@@ -194,7 +194,7 @@ def main(argv=None) -> int:
     require_backend_cwd()
     banner(STEP, f"CRAB, CPAT and CPC2 on {ORGANISM}")
 
-    out = args.out or (step_dir(args.run, STEP) if args.run else RUNS)
+    out = args.out or (step_dir(args.run, __file__) if args.run else RUNS)
     out.mkdir(parents=True, exist_ok=True)
     work = args.work or (out / "human")
     work.mkdir(parents=True, exist_ok=True)

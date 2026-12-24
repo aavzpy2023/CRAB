@@ -112,8 +112,12 @@ def finished_runs(pattern: str) -> List[Path]:
     return sorted(found, key=lambda p: (p / "run_config.json").stat().st_mtime, reverse=True)
 
 
-def step_dir(run: Path, step: str) -> Path:
-    """Where one step of one run writes: ``<run>/<step>/``, created if needed.
+def step_dir(run: Path, script: str) -> Path:
+    """Where one step of one run writes: ``<run>/<script name>/``, created if needed.
+
+    A step passes its own ``__file__``, so the folder is named after the script that wrote it
+    (``full/s07_validate_external/``) and says what it holds without opening the code; nobody
+    types the name, so it cannot drift from the script's (user decision, 2026-12-24).
 
     A run folder is named for when it started and holds nothing but that run, one subfolder per
     step. The numbers a section quotes therefore sit together under one timestamp, instead of being
@@ -121,7 +125,7 @@ def step_dir(run: Path, step: str) -> Path:
     2026-12-23). The run's own identity — ``run_config.json``, ``results.csv``, ``models/`` — stays
     at its root, so ``finished_runs`` is unaffected and a step folder is never mistaken for a run.
     """
-    folder = run / step
+    folder = run / Path(script).stem
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 

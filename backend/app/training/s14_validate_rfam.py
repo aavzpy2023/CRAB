@@ -143,7 +143,7 @@ def main(argv=None) -> int:
         need_file(path, f"the Rfam artefacts live in {RFAM_DIR}")
 
     model_path, threshold = find_model(args.run, args.model)
-    out_dir = args.out or (step_dir(args.run, STEP) if args.run else OUT_DIR / model_path.stem)
+    out_dir = args.out or (step_dir(args.run, __file__) if args.run else OUT_DIR / model_path.stem)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     table = read_regions(args.regions)

@@ -170,7 +170,7 @@ def load_shap(run: Path):
 
 
 def output_folder(run: Path, venue: str, base: Path = None) -> Path:
-    """Where one run's figures go: ``<run>/s11``, and ``<run>/s11/<venue>`` off the default.
+    """Where one run's figures go: ``<run>/s11_shap_figures``, plus ``/<venue>`` off the default.
 
     Inside the run, so that one timestamped folder holds everything that run produced and drawing a
     second run never overwrites the first. A venue other than the default keeps its own subfolder
@@ -178,7 +178,7 @@ def output_folder(run: Path, venue: str, base: Path = None) -> Path:
     manuscript circulated as a document and the journal's submission may need both at once.
     ``base`` overrides the location for ``--out``, keeping the venue rule.
     """
-    folder = base if base is not None else step_dir(run, STEP)
+    folder = base if base is not None else step_dir(run, __file__)
     return folder if venue == "default" else folder / venue
 
 
@@ -377,14 +377,14 @@ def figure_abc(values, X, out: Path, sources, config, max_display: int, venue: s
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", help="run whose SHAP output to draw from (default: the newest)")
-    parser.add_argument("--out", default=None, help="where to write (default: <run>/s11)")
+    parser.add_argument("--out", default=None, help="where to write (default: <run>/s11_shap_figures)")
     parser.add_argument("--venue", default="default", choices=sorted(ps.VENUES),
                         help="journal, for the column width (default: 85 mm single column)")
     parser.add_argument("--max-display", type=int, default=20,
                         help="trinucleotides shown in figures A and B (default 20 of 64)")
     parser.add_argument("--palette", default=DEFAULT_PALETTE, choices=[*sorted(PALETTES), "all"],
                         help=f"colour scale for the feature values (default {DEFAULT_PALETTE}); "
-                             "'all' draws every one into <run>/s11/palettes/<name>/ to compare")
+                             "'all' draws every one into <run>/s11_shap_figures/palettes/<name>/ to compare")
     parser.add_argument("--only", choices=("a", "b", "c", "abc"),
                         help="draw one figure instead of all four ('abc' is the combined one)")
     args = parser.parse_args(argv)

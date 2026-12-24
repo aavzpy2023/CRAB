@@ -234,7 +234,7 @@ def main(argv=None) -> int:
     parser.add_argument("--run", help="launch folder holding full/ and balanced_fit/ (default: the newest)")
     parser.add_argument("--clustering", default=str(DATA / "clustering"), help="folder of the CD-HIT reports")
     parser.add_argument("--species-table", default=str(DATA / "species_EnsemblBacteria.txt"))
-    parser.add_argument("--out", help="where to write (default: <run>/full/s17)")
+    parser.add_argument("--out", help="where to write (default: <run>/full/s17_workflow_figure)")
     parser.add_argument("--venue", default="default", choices=sorted(ps.VENUES),
                         help="journal, for the column width")
     args = parser.parse_args(argv)
@@ -255,7 +255,7 @@ def main(argv=None) -> int:
     clustering, species_table = Path(args.clustering), Path(args.species_table)
     flow = load_workflow(launch, clustering, species_table)
 
-    out = Path(args.out) if args.out else step_dir(launch / "full", STEP)
+    out = Path(args.out) if args.out else step_dir(launch / "full", __file__)
     width, height = ps.width_mm("double", args.venue)[0], 76.0
     fig, ax = ps.figure(width="double", height_mm=height, venue=args.venue, constrained=False)
     ax.set_position((0, 0, 1, 1))

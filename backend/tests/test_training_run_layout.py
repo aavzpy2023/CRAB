@@ -6,8 +6,10 @@ recorded that the three belonged together (user decision to nest them). The phas
 ``run_cli`` is replaced, because what is under test is where each phase is told to write, not what it
 computes.
 """
+import ast
 import importlib  # noqa: F401  (patched by name in one test)
 import json
+from pathlib import Path
 
 import pytest
 
@@ -58,7 +60,16 @@ def out_of(calls):
 def test_a_launch_holds_its_phases_and_their_steps(backend):
     launch = launch_dir("20261223_1930")
     assert launch == RUNS / "20261223_1930"
-    assert step_dir(launch / "full", "s07") == launch / "full" / "s07"
+    script = "/anywhere/s07_validate_external.py"
+    assert step_dir(launch / "full", script) == launch / "full" / "s07_validate_external"
+
+
+@pytest.mark.parametrize("script", sorted(Path(s00.__file__).parent.glob("s[0-9]*.py")),
+                         ids=lambda path: path.stem)
+def test_every_step_names_its_folder_after_its_own_file(script):
+    calls = [node for node in ast.walk(ast.parse(script.read_text(encoding="utf-8")))
+             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "step_dir"]
+    assert all(ast.unparse(call.args[1]) == "__file__" for call in calls)
 
 
 def test_the_chain_tells_every_phase_the_same_launch(backend):

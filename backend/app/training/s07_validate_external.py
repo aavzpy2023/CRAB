@@ -168,7 +168,7 @@ def main(argv=None) -> int:
               f"({row['n_ncRNA']} ncRNA / {row['n_coding']} coding)")
 
     table = pd.DataFrame(rows)
-    out = args.out or ((step_dir(args.run, STEP) / "external_validation.csv") if args.run
+    out = args.out or ((step_dir(args.run, __file__) / "external_validation.csv") if args.run
                        else Path("external_validation.csv"))
     table.to_csv(out, index=False)
     print(f"\n   wrote {out}")
@@ -179,7 +179,7 @@ def main(argv=None) -> int:
     print(f"\n   overall mean F1 {table.f1.mean():.4f} | mean MCC {table.mcc.mean():.4f}")
     print("   CPAT and CPC2 keep their published columns; only CRAB's is recomputed here.")
     if args.run:
-        (step_dir(args.run, STEP) / "external_validation_meta.json").write_text(json.dumps(
+        (step_dir(args.run, __file__) / "external_validation_meta.json").write_text(json.dumps(
             {"model": str(model_path), "threshold": threshold, "external_dir": str(args.external_dir),
              "species": len(table), "positive_class": "ncRNA"}, indent=2))
     return 0

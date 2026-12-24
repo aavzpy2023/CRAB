@@ -86,5 +86,5 @@ def test_passes_that_do_not_follow_each_other_are_refused(project):
 def test_the_figure_and_its_record_are_written_in_the_run(project):
     assert main(["--run", str(project / "launch"), "--clustering", str(project / "clustering"),
                  "--species-table", str(project / "species.txt")]) == 0
-    record = json.loads((project / "launch" / "full" / "s17" / "fig_workflow.prov.json").read_text())
+    record = json.loads((project / "launch" / "full" / "s17_workflow_figure" / "fig_workflow.prov.json").read_text())
     assert len(record["inputs"]) == 9

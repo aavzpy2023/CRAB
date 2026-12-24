@@ -315,7 +315,7 @@ def main(argv=None) -> int:
     parser.add_argument("--fasta", nargs="+", default=[str(DATA / "ncRNA.fasta"),
                                                        str(DATA / "cRNA_sample_seed2027.fasta")],
                         help="FASTA whose headers name the assemblies (only read with --taxdump)")
-    parser.add_argument("--out", help="where to write (default: <run>/s16)")
+    parser.add_argument("--out", help="where to write (default: <run>/s16_taxonomy_figure)")
     parser.add_argument("--venue", default="default", choices=sorted(ps.VENUES),
                         help="journal, for the column width")
     args = parser.parse_args(argv)
@@ -336,7 +336,7 @@ def main(argv=None) -> int:
         run = runs[0]
     counts_path = need_file(run / "species_counts.csv")
     counts = pd.read_csv(counts_path)
-    out = Path(args.out) if args.out else step_dir(run, STEP)
+    out = Path(args.out) if args.out else step_dir(run, __file__)
     out.mkdir(parents=True, exist_ok=True)
     table_path = Path(args.taxonomy)
 

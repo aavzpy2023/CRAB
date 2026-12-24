@@ -80,14 +80,14 @@ def newest_run() -> Path:
 
 
 def shap_folder(run: Path) -> Path:
-    """Where a run's SHAP output lives: ``<run>/s10/``.
+    """Where a run's SHAP output lives: ``<run>/s10_shap/``.
 
     Inside the run and not beside it, so that one timestamped folder holds every number that run
     produced and nothing from any other (user decision, 2026-12-23). It carries no
     ``run_config.json`` of its own — the run it belongs to is one directory up — so
     ``finished_runs`` never mistakes it for a run.
     """
-    return step_dir(run, STEP)
+    return step_dir(run, __file__)
 
 
 def model_path(run: Path, name: str) -> Path:

@@ -174,9 +174,9 @@ def main(argv=None) -> int:
                         help="optional cross-check: the FASTA left after the exclusion")
     parser.add_argument("--run", type=Path, default=None,
                         help="a run folder, to keep the counts with that run's other output "
-                             "in <run>/s14_1/")
+                             "in <run>/s14_1_rfam_benchmark/")
     parser.add_argument("--out", type=Path, default=None,
-                        help="where to write (default: <run>/s14_1, or {OUT_DIR})")
+                        help="where to write (default: <run>/s14_1_rfam_benchmark, or {OUT_DIR})")
     args = parser.parse_args(argv)
 
     banner(STEP, "the Rfam validation set, counted per RNA category")
@@ -198,7 +198,7 @@ def main(argv=None) -> int:
 
     frame = counts_per_class(table, kept, excluded)
 
-    out = args.out or (step_dir(args.run, STEP) if args.run else OUT_DIR)
+    out = args.out or (step_dir(args.run, __file__) if args.run else OUT_DIR)
     out.mkdir(parents=True, exist_ok=True)
     counts_path = out / "rfam_benchmark_counts.csv"
     frame.to_csv(counts_path, index=False, quoting=csv.QUOTE_MINIMAL)

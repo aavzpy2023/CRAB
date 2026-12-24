@@ -279,7 +279,7 @@ def test_each_run_and_each_venue_gets_its_own_folder(tmp_path):
     one, other = tmp_path / "balanced_fit_20261222_1843", tmp_path / "full_20261222_1850"
     paper = output_folder(one, "default")
     document = output_folder(one, "gdocs")
-    assert paper == one / "s11"              # inside the run, with the rest of what it produced
+    assert paper == one / "s11_shap_figures"  # inside the run, with the rest of what it produced
     assert paper != output_folder(other, "default")
     assert document == paper / "gdocs"       # beside the paper's set, never on top of it
 
@@ -310,9 +310,9 @@ def test_the_interaction_partner_is_the_majority_of_seeded_draws(monkeypatch):
 
 
 def test_the_shap_output_sits_inside_its_run_and_is_never_taken_for_one(tmp_path):
-    """<run>/s10/ keeps the explanation with the run it describes, without looking like a run."""
+    """<run>/s10_shap/ keeps the explanation with the run it describes, without looking like a run."""
     run, _, _ = make_run(tmp_path)
     folder = write_shap(run, train_rows(run))
-    assert folder == run / "s10"
+    assert folder == run / "s10_shap"
     assert not (folder / "run_config.json").exists()  # finished_runs() would otherwise return it
     assert load_shap(run)[2]["model"] == "xgboost"  # and step 11 finds it there

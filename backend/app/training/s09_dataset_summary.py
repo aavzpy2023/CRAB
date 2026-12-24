@@ -323,8 +323,8 @@ def main(argv=None) -> int:
                         help="summarise only the folders given with --dir or the reports given "
                              "with --clstr")
     parser.add_argument("--run", help="a run folder, to keep the report with that run's other "
-                                      "output in <run>/s09/")
-    parser.add_argument("--out", help="where to write the report (default: <run>/s09/, or runs/dataset_summary_<stamp>.txt)")
+                                      "output in <run>/s09_dataset_summary/")
+    parser.add_argument("--out", help="where to write the report (default: <run>/s09_dataset_summary/, or runs/dataset_summary_<stamp>.txt)")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -372,7 +372,7 @@ def main(argv=None) -> int:
     if args.out:
         out = Path(args.out)
     elif args.run:
-        out = step_dir(Path(args.run), STEP) / "dataset_summary.txt"
+        out = step_dir(Path(args.run), __file__) / "dataset_summary.txt"
     else:
         out = RUNS / f"dataset_summary_{stamp()}.txt"
     out.parent.mkdir(parents=True, exist_ok=True)

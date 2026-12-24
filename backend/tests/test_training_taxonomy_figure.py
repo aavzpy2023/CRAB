@@ -102,8 +102,8 @@ def test_a_new_run_is_drawn_from_the_saved_lineages(tmp_path, taxonomy, counts):
     taxonomy.drop(columns=["n_ncRNA", "n_coding"]).to_csv(saved, index=False)
     counts.assign(n_ncRNA=counts["n_ncRNA"] + 1).to_csv(run / "species_counts.csv", index=False)
     assert main(["--run", str(run), "--taxonomy", str(saved)]) == 0
-    assert (run / "s16" / "fig_taxonomy.pdf").exists()
-    drawn = pd.read_csv(run / "s16" / "phylum_counts.csv")
+    assert (run / "s16_taxonomy_figure" / "fig_taxonomy.pdf").exists()
+    drawn = pd.read_csv(run / "s16_taxonomy_figure" / "phylum_counts.csv")
     assert drawn["n_ncRNA"].sum() == counts["n_ncRNA"].sum() + len(counts)
 
 

@@ -150,7 +150,7 @@ def main(argv=None) -> int:
     parser.add_argument("--run", type=Path, default=None,
                         help="a finished run, to write beside its own external_validation.csv")
     parser.add_argument("--external-dir", type=Path, default=EXTERNAL_DIR)
-    parser.add_argument("--out", type=Path, default=None, help="where to write (default: <run>/s12)")
+    parser.add_argument("--out", type=Path, default=None, help="where to write (default: <run>/s12_compare_tools_cpc2_cpat)")
     parser.add_argument("--work", type=Path, default=None,
                         help="scratch folder for the tools' own files (default: <out>/tools)")
     parser.add_argument("--only", choices=TOOLS, help="run one tool instead of both")
@@ -175,7 +175,7 @@ def main(argv=None) -> int:
     require_backend_cwd()
     banner(STEP, "CPAT and CPC2 on the external validation set")
 
-    out = args.out or (step_dir(args.run, STEP) if args.run else RUNS)
+    out = args.out or (step_dir(args.run, __file__) if args.run else RUNS)
     out.mkdir(parents=True, exist_ok=True)
     work = args.work or (out / "tools")
     work.mkdir(parents=True, exist_ok=True)
