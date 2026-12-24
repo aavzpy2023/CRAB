@@ -1,9 +1,10 @@
 """Step 7: which model it scores, what it can score, and what it reports.
 
-The first two tests come from the round-2 audit of app/training and both describe defects that are not
-fixed yet, so they are strict xfail: the day one is fixed the suite says so instead of staying quiet.
-The rest cover what the step reports, since the External Validation section of the paper is
-refilled from its output and promises every metric named there.
+The first two tests come from the round-2 audit of app/training. Both were strict xfail until the
+round-3 fixes closed them, and they now guard the fixes: the model scored is the one results.csv
+names, and the deployed Booster can be scored at all. The rest cover what the step reports, since the
+External Validation section of the paper is refilled from its output and promises every metric named
+there.
 """
 import joblib
 import numpy as np
@@ -14,8 +15,6 @@ from app.training.modules.dataset import FEATURE_COLUMNS
 from app.utils.model_loader import write_metadata
 
 
-@pytest.mark.xfail(strict=True, reason="audit r2 F2: find_model takes the first *.joblib "
-                                       "alphabetically, not the run's winner; fix plan r2 section 7")
 def test_the_model_scored_is_the_run_s_winner(tmp_path):
     """A phase 1 run holds three models; scoring the alphabetically first one scores a loser."""
     from app.training.s07_validate_external import find_model
@@ -32,9 +31,28 @@ def test_the_model_scored_is_the_run_s_winner(tmp_path):
     assert chosen.stem == "xgboost", f"scored {chosen.stem}, which is not the run's winner"
 
 
-@pytest.mark.xfail(strict=True, reason="audit r2 F3: decision_scores cannot read a raw xgboost "
-                                       "Booster, which is what the deployed models are; "
-                                       "fix plan r2 section 8")
+def test_a_run_whose_estimators_were_cleaned_away_is_scored_through_its_booster(tmp_path):
+    """Audit r3 R1: the *.joblib are git-ignored, so a replicator only ever has the Booster."""
+    from app.training.s07_validate_external import find_model
+
+    models = tmp_path / "models"
+    models.mkdir()
+    joblib.dump({"stub": "booster"}, models / "xgboost_booster.pkl")
+    write_metadata(models / "xgboost_booster.pkl", 0.4889)
+
+    chosen, threshold = find_model(tmp_path, None)
+    assert chosen.name == "xgboost_booster.pkl"
+    assert threshold == pytest.approx(0.4889), "the Booster's own sidecar carries the run's cutoff"
+
+
+def test_a_run_with_no_model_at_all_is_refused(tmp_path):
+    from app.training.s07_validate_external import find_model
+
+    (tmp_path / "models").mkdir()
+    with pytest.raises(SystemExit, match="did step 6 finish"):
+        find_model(tmp_path, None)
+
+
 def test_the_deployed_model_can_be_scored_on_the_external_set():
     """``s07 --model app/models/Bacteria.pkl`` is documented, and that file is a raw Booster.
 

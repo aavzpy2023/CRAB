@@ -10,15 +10,48 @@ from sklearn.metrics import (
 )
 
 
+def _is_booster(model) -> bool:
+    """A raw ``xgboost.Booster``, which has neither ``predict_proba`` nor ``decision_function``.
+
+    ``app/models/Bacteria.pkl`` is a Booster, not the sklearn wrapper, and it is the only model
+    artefact the repository ships, so steps 7, 13 and 14 reach the published model only through here.
+    """
+    import xgboost
+
+    return isinstance(model, xgboost.Booster)
+
+
 def decision_scores(model: BaseEstimator, X) -> np.ndarray:
-    """P(ncRNA) when the model has predict_proba, else the signed margin (ranking only)."""
+    """P(ncRNA) when the model has predict_proba, else the signed margin (ranking only).
+
+    A Booster's own ``predict`` already returns P(ncRNA) for ``binary:logistic``, so it is read
+    through a DMatrix and needs no calibration; ``X`` carries the feature names the model was fitted
+    with, which is what lets the DMatrix line its columns up.
+    """
     if hasattr(model, "predict_proba"):
         return model.predict_proba(X)[:, 1]
-    return model.decision_function(X)
+    if hasattr(model, "decision_function"):
+        return model.decision_function(X)
+    if _is_booster(model):
+        import xgboost
+
+        return np.asarray(model.predict(xgboost.DMatrix(X)), dtype=float)
+    raise TypeError(
+        f"{type(model).__name__} has neither predict_proba nor decision_function and is not an "
+        "xgboost.Booster, so there is no score to threshold")
 
 
 def default_threshold(model: BaseEstimator) -> float:
-    return 0.5 if hasattr(model, "predict_proba") else 0.0
+    """0.5 on a probability, 0 on a margin. A Booster emits a probability, not a margin.
+
+    The branches are in the order ``decision_scores`` uses them, so the two cannot disagree about
+    what kind of score a model produces.
+    """
+    if hasattr(model, "predict_proba"):
+        return 0.5
+    if hasattr(model, "decision_function"):
+        return 0.0
+    return 0.5 if _is_booster(model) else 0.0
 
 
 def evaluate(
@@ -57,6 +90,10 @@ def external_metrics(y: np.ndarray, score: np.ndarray, pred: np.ndarray) -> Dict
     Shared by step 7 and step 12 so that a difference between the tools is a difference between the
     tools, and never between two spellings of the same metric. ``labels=(0, 1)`` keeps the matrix
     2x2 for a species that has only one class, so the four counts always mean the same thing.
+
+    On such a species both ``mcc`` and ``auc`` are NaN, because neither is defined without two
+    classes. They must agree: a 0.0 would average into the per-species mean while the NaN beside it
+    was skipped, and the section's three headline means would silently rest on different denominators.
     """
     tn, fp, fn, tp = confusion_matrix(y, pred, labels=(0, 1)).ravel()
     negatives = (y == 0)
@@ -68,7 +105,7 @@ def external_metrics(y: np.ndarray, score: np.ndarray, pred: np.ndarray) -> Dict
         "recall_ncRNA": recall_score(y, pred, zero_division=0),
         "recall_coding": float((pred[negatives] == 0).mean()) if negatives.any() else float("nan"),
         "f1": f1_score(y, pred, zero_division=0),
-        "mcc": matthews_corrcoef(y, pred) if len(set(pred)) > 1 or len(set(y)) > 1 else 0.0,
+        "mcc": matthews_corrcoef(y, pred) if both_classes else float("nan"),
         "auc": roc_auc_score(y, score) if both_classes else float("nan"),
     }
 

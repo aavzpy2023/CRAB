@@ -54,16 +54,42 @@ def find_model(run_dir: Optional[Path], model_path: Optional[Path]) -> tuple[Pat
 
     A model is never scored at a guessed cutoff: the sidecar is the model's own, written when it was
     trained, and a model without one is refused instead of being read at 0.5.
+
+    A run that holds several models is a phase 1 run, and there the winner is the one ``results.csv``
+    names by training CV F1 — never the first file in ``models/``, which would be ``random_forest``
+    by alphabet alone. Steps 13 and 14 pick their model through here too.
+
+    The fitted estimators are not kept in the repository, only the Booster beside them, so a run
+    whose ``*.joblib`` have been cleaned away is scored through ``*_booster.pkl`` instead. Both carry
+    the same cutoff in their own sidecar, and both score identically.
     """
     from app.utils.model_loader import load_metadata
+
+    from app.training.modules.pipeline import select_winner
 
     if model_path is None:
         if run_dir is None:
             raise SystemExit("Give --run RUN_DIR (a finished training run) or --model PATH")
         models = sorted((run_dir / "models").glob("*.joblib"))
         if not models:
+            boosters = sorted((run_dir / "models").glob("*_booster.pkl"))
+            if len(boosters) == 1:
+                print(f"   no fitted estimator in {run_dir / 'models'}; scoring its Booster, "
+                      f"{boosters[0].name}, which carries the same cutoff")
+                return Path(boosters[0]), float(load_metadata(boosters[0])["threshold"])
             raise SystemExit(f"No model in {run_dir / 'models'}: did step 6 finish?")
-        model_path = models[0]
+        if len(models) == 1:
+            model_path = models[0]
+        else:
+            if not (run_dir / "results.csv").is_file():
+                raise SystemExit(
+                    f"{run_dir / 'models'} holds {len(models)} models and {run_dir} has no "
+                    "results.csv to say which one the run chose; name it with --model")
+            winner = str(select_winner(run_dir)["model"])
+            model_path = run_dir / "models" / f"{winner}.joblib"
+            if not model_path.is_file():
+                raise SystemExit(f"{run_dir}/results.csv names {winner} as the winner, but "
+                                 f"{model_path} is not there")
     meta = load_metadata(model_path)
     return Path(model_path), float(meta["threshold"])
 

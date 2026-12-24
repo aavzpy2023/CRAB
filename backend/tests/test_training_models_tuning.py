@@ -102,6 +102,43 @@ def test_decision_scores_falls_back_to_decision_function():
     assert decision_scores(Margin(), None).tolist() == [-1.0, 2.0]
 
 
+def test_decision_scores_reads_a_raw_booster_as_a_probability():
+    """Audit r3 R2: the published model is a Booster, and it was the one thing this could not read."""
+    import pandas as pd
+    import xgboost
+    from app.training.modules.dataset import FEATURE_COLUMNS
+    from app.training.modules.evaluation import default_threshold
+
+    rows, rng = 40, np.random.default_rng(0)
+    X = pd.DataFrame(rng.random((rows, len(FEATURE_COLUMNS))), columns=FEATURE_COLUMNS)
+    y = (X["AAA"] > 0.5).astype(int).to_numpy()
+    booster = xgboost.train({"objective": "binary:logistic", "max_depth": 2},
+                            xgboost.DMatrix(X, label=y), num_boost_round=3)
+
+    score = decision_scores(booster, X)
+    assert score.shape == (rows,)
+    assert ((score >= 0) & (score <= 1)).all(), "a Booster's output is P(ncRNA), not a margin"
+    assert default_threshold(booster) == 0.5, "0 would threshold a probability as if it were a margin"
+
+
+def test_a_model_that_emits_no_score_is_refused_by_name():
+    with pytest.raises(TypeError, match="neither predict_proba nor decision_function"):
+        decision_scores(object(), None)
+
+
+def test_mcc_and_auc_drop_the_same_species():
+    """Audit r3 F5: a 0.0 would average while the NaN beside it was skipped."""
+    from app.training.modules.evaluation import external_metrics
+
+    only_ncrna = external_metrics(np.array([1, 1, 1]), np.array([0.9, 0.8, 0.7]), np.array([1, 1, 1]))
+    assert np.isnan(only_ncrna["mcc"]) and np.isnan(only_ncrna["auc"])
+    assert only_ncrna["recall_ncRNA"] == pytest.approx(1.0)  # what the species can still report
+
+    # Two classes present and one predicted: MCC is a real 0, not a missing value.
+    flat = external_metrics(np.array([1, 0]), np.array([0.9, 0.8]), np.array([1, 1]))
+    assert flat["mcc"] == pytest.approx(0.0) and not np.isnan(flat["auc"])
+
+
 def test_default_n_jobs_leaves_two_threads_for_the_system(monkeypatch):
     from app.training.modules import tuning
     monkeypatch.setattr(tuning.os, "cpu_count", lambda: 48)
