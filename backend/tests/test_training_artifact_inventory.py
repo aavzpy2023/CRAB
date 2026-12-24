@@ -74,3 +74,15 @@ def test_an_artifact_missing_with_no_host_is_called_out_and_one_with_a_host_is_n
     assert "ABSENT HERE AND NOT DECLARED AS LIVING ELSEWHERE" in text
     assert "gone.fasta" in text.split("ABSENT HERE")[1]
     assert "elsewhere.fasta" not in text.split("ABSENT HERE")[1]
+
+
+def test_a_rebuilt_artifact_that_is_gone_is_not_reported_as_a_fault():
+    """It is deleted to reclaim the disk and remade by its step; flagging it would cry wolf."""
+    rows = [measure(Artifact("app/training/runs/gone/fig_shap_dependence.csv", "file", "rebuilt",
+                             "s11_shap_figures", "nothing")),
+            measure(Artifact("app/training/datasets/gone.fasta", "file", "zenodo", "s03", "s04"))]
+    text = "\n".join(summary_lines(rows))
+    called_out = text.split("ABSENT HERE")[1]
+    assert "gone.fasta" in called_out
+    assert "fig_shap_dependence.csv" not in called_out
+    assert "  - app/training/runs/gone/fig_shap_dependence.csv" in text  # listed, marked absent

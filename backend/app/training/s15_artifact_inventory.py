@@ -146,6 +146,11 @@ FIELDS = ("path", "kind", "disposition", "written_by", "read_by", "host", "prese
 
 ORDER = ("zenodo", "repo", "rebuilt", "external")
 
+#: Dispositions where a missing file is a finding. A ``rebuilt`` artefact is meant to come and go:
+#: it is deleted to reclaim the disk and remade by its step, so reporting its absence as a fault
+#: would train the reader to ignore the one list that must never be ignored.
+MUST_EXIST = ("zenodo", "repo", "external")
+
 
 def digest_file(path: Path) -> str:
     """SHA-256 of a file, read in blocks so a 4 GB FASTA does not enter memory."""
@@ -220,11 +225,17 @@ def summary_lines(rows: List[dict]) -> List[str]:
         total = sum(r["bytes"] for r in here if isinstance(r["bytes"], int))
         out.append(f"{disposition}: {len(group)} declared, {len(here)} present here, {_mb(total)}")
         for row in group:
-            mark = " " if row["present"] == "yes" else "!"
+            if row["present"] == "yes":
+                mark = " "
+            elif row["host"] or disposition == "rebuilt":
+                mark = "-"  # absent on purpose: it lives elsewhere, or a step remakes it
+            else:
+                mark = "!"
             where = f"  [{row['host'].split(':')[0]}]" if row["host"] else ""
             out.append(f"  {mark} {row['path']}{where}")
         out.append("")
-    missing = [r for r in rows if r["present"] == "no" and not r["host"]]
+    missing = [r for r in rows if r["present"] == "no" and not r["host"]
+               and r["disposition"] in MUST_EXIST]
     if missing:
         out += ["ABSENT HERE AND NOT DECLARED AS LIVING ELSEWHERE:"]
         out += [f"  {r['path']}" for r in missing]
