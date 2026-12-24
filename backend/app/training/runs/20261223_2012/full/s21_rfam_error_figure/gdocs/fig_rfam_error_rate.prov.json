@@ -1,0 +1,27 @@
+{
+  "figure": "fig_rfam_error_rate.pdf",
+  "format": "pdf",
+  "created": "2026-12-24T15:58:13+00:00",
+  "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s21_rfam_error_figure.py",
+  "git_commit": "704485a1833c13ac33659d2faf60d3bf787b24fd",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261223_2012/full/s14_validate_rfam/rfam_validation.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/s14_validate_rfam/rfam_validation.csv",
+      "sha256": "1450a821b2eeaeb1a961dfb7c4e9869e3eaceec8d48210eed775b23ec4d99283",
+      "bytes": 1014
+    }
+  ],
+  "rows": "65,257 sequences in 4 RNA classes",
+  "seed": null,
+  "size": {
+    "width_mm": 120.0,
+    "height_mm": 62.4,
+    "venue": "gdocs",
+    "note": ""
+  },
+  "software": {
+    "python": "3.13.13",
+    "matplotlib": "3.11.0"
+  }
+}
