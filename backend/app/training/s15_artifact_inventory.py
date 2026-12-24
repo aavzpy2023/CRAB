@@ -145,6 +145,16 @@ RUN_FILES_ELSEWHERE = {
 }
 
 
+def winner_of(launch: Path) -> str:
+    """The model name the run's own ``results.csv`` gives, so the estimator is named, not guessed."""
+    from app.training.modules.pipeline import select_winner
+
+    try:
+        return str(select_winner(RUNS / launch.name / "full")["model"])
+    except (OSError, KeyError, ValueError, IndexError):
+        return "the winning model"
+
+
 def artifacts_of(launch: Path) -> Tuple[Artifact, ...]:
     """The inputs every run shares, the published model, and what this run made."""
     published = published_launch()
@@ -163,14 +173,22 @@ def artifacts_of(launch: Path) -> Tuple[Artifact, ...]:
                  "the manuscript" if launch.name == published else "nothing; it is not the published run",
                  note="results, models and figures. Its measured size and digest cover the ignored files "
                       "sitting inside it too, and leave out this inventory"),
+        # Audit r3 R1: three of the run's own meta files name this estimator as the model they
+        # scored with, and it was the only artefact here with no disposition at all.
+        Artifact(f"{folder.as_posix()}/full/models/{winner_of(launch)}.joblib", "file", "rebuilt",
+                 "s06_train_full", "s07, s10, s13, s14",
+                 note="the fitted estimator the metas of steps 7, 13 and 14 name; git-ignored, and "
+                      "app/models/Bacteria.pkl is the same model as a Booster, which scores identically"),
         remade("s10_shap/shap_values.npz", "file", "s11_shap_figures",
                "the figures are redrawn from it without recomputing SHAP"),
         remade("s11_shap_figures/fig_shap_dependence.csv", "file", "nothing",
                "one row per sequence and panel; deletable at any time"),
         remade("s12_compare_tools_cpc2_cpat/tools", "folder", "nothing",
-               "CPAT's rebuilt model and both tools' raw output"),
+               "CPAT's rebuilt model and both tools' raw output. For runs before 2026-12-24 it also "
+               "holds cpat_out_of_fold.csv, the only record of how CPAT's cutoff was derived; since "
+               "then the step keeps that table beside its own results instead"),
         remade("s13_transfer_human/human", "folder", "nothing",
-               "the human sequence map and both tools' raw output"),
+               "the human sequence map and both tools' raw output; cpat_out_of_fold.csv likewise"),
     )
 
 

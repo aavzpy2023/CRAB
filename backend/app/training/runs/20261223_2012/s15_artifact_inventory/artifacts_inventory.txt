@@ -1,5 +1,5 @@
 Run 20261223_2012
-CRAB artefact inventory, as seen from this machine on 2026-12-24 11:36
+CRAB artefact inventory, as seen from this machine on 2026-12-24 14:52
 
 zenodo: 6 declared, 5 present here, 321.3 MB
     app/training/datasets/ncRNA.fasta
@@ -9,7 +9,7 @@ zenodo: 6 declared, 5 present here, 321.3 MB
     app/training/datasets/rfam
     app/training/datasets/clustering
 
-repo: 7 declared, 7 present here, 40.8 MB
+repo: 7 declared, 7 present here, 46.2 MB
     app/training/datasets/species_EnsemblBacteria.txt
     app/training/datasets/archaeal_assemblies_removed.txt
     app/training/datasets/species_taxonomy.csv
@@ -18,10 +18,11 @@ repo: 7 declared, 7 present here, 40.8 MB
     app/models/Bacteria.pkl
     app/training/runs/20261223_2012
 
-rebuilt: 7 declared, 3 present here, 65.5 MB
+rebuilt: 8 declared, 3 present here, 65.5 MB
     app/training/datasets/table.csv
     app/training/datasets/bacteria_heldout_full.fasta
     app/training/datasets/excluded_assemblies.txt
+  - app/training/runs/20261223_2012/full/models/xgboost.joblib
   - app/training/runs/20261223_2012/full/s10_shap/shap_values.npz  [fd-andrey]
   - app/training/runs/20261223_2012/full/s11_shap_figures/fig_shap_dependence.csv
   - app/training/runs/20261223_2012/full/s12_compare_tools_cpc2_cpat/tools  [fd-andrey]
