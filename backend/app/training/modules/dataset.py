@@ -323,6 +323,14 @@ def prepare_table(
     if table_path is None and fasta_by_class is None:
         raise ValueError("Provide a table or the FASTA files (one per class)")
     if fasta_by_class is None:
+        # An exclusion is applied while the table is built from the FASTA headers, and a cached table
+        # keeps no header to apply it to. Honouring it silently is impossible, so refuse: the caller
+        # has already told the user the assembly is out of training.
+        if exclude:
+            raise ValueError(
+                f"Cannot honour the declared exclusions {sorted(exclude)} from a table alone: they "
+                "are applied to FASTA headers while the table is built. Pass the FASTA files, or "
+                "drop the exclusions and use a table that was built with them.")
         path = Path(table_path)
         meta_path = path.with_name(path.name + ".meta.json")
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else None

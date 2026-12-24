@@ -141,6 +141,11 @@ def main(argv=None) -> int:
     exclude = frozenset(read_exclusions(args.exclude_file)) if args.exclude_file else frozenset()
     fasta, provenance = None, {}
     if exclude:
+        # An exclusion is applied to FASTA headers, so it cannot be honoured from a cached table.
+        # Refuse before announcing it: the announcement was once printed on a run that never applied it.
+        if not all(fasta_args.values()):
+            parser.error("--exclude-file needs both FASTA files: the exclusion is applied to their "
+                         "headers while the table is built, so a cached table cannot honour it")
         provenance["excluded_assemblies"] = {
             "file": str(Path(args.exclude_file).resolve()),
             "sha256": sha256_file(args.exclude_file),

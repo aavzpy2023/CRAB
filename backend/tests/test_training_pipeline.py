@@ -465,13 +465,13 @@ def test_a_declared_exclusion_keeps_its_assembly_out_and_rebuilds_a_table_withou
     assert len(again) == len(trimmed)
 
 
-@pytest.mark.xfail(strict=True, reason="audit r2 V1: prepare_table ignores `exclude` on the table-only "
-                                       "path while the CLI announces it; fix plan r2 section 9")
-def test_an_exclusion_is_not_announced_unless_it_is_applied(tmp_path, capsys):
+def test_an_exclusion_is_not_announced_unless_it_is_applied(tmp_path):
     """A run given only a cached table cannot honour an exclusion, so it must not claim to.
 
-    The step scripts always pass both FASTA, which does rebuild the table, so this is the path a
-    reader takes when they reproduce from the published table CSV instead of the FASTA.
+    Audit r2 V1, closed in round 3 by refusing instead of ignoring. The step scripts always pass both
+    FASTA, which does rebuild the table, so this is the path a reader takes when they reproduce from
+    the published table CSV instead of the FASTA: there the exclusion silently did not happen while
+    the log said it had.
     """
     from app.training.modules.dataset import prepare_table
 
@@ -480,14 +480,20 @@ def test_an_exclusion_is_not_announced_unless_it_is_applied(tmp_path, capsys):
              + b">ENSB:x1|Genus_best7613_gca_000328745.ASM1v1.ncrna.fa\nACGTACGTACGTACGTACGT\n"}
     path = tmp_path / "t.csv"
     prepare_table(path, fasta)  # cached WITHOUT the exclusion
-    (tmp_path / "ex.txt").write_text("Genus_best7613\n", encoding="utf-8")
 
-    main(["compare", "--table", str(path), "--exclude-file", str(tmp_path / "ex.txt"),
-          "--out", str(tmp_path / "run"), "--models", "xgboost", "--cv", "2", "--n-jobs", "1"])
-    config = json.loads((tmp_path / "run" / "run_config.json").read_text())
-    announced = "excluded from training" in capsys.readouterr().out
-    applied = ((config.get("parse_stats") or {}).get("ncRNA") or {}).get("skipped_excluded")
-    assert not announced or applied, "the run announced an exclusion that its own table never had"
+    with pytest.raises(ValueError, match="Cannot honour the declared exclusions"):
+        prepare_table(path, exclude=frozenset({"Genus_best7613"}))
+
+    # The same table with no exclusion to honour still loads, so nothing else is blocked.
+    again, status = prepare_table(path)
+    assert status == "loaded" and len(again) == 81
+
+    # And the CLI refuses before it announces, since it was the announcement that misled.
+    (tmp_path / "ex.txt").write_text("Genus_best7613\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main(["compare", "--table", str(path), "--exclude-file", str(tmp_path / "ex.txt"),
+              "--out", str(tmp_path / "run"), "--models", "xgboost", "--cv", "2", "--n-jobs", "1"])
+    assert not (tmp_path / "run").exists(), "it must stop before writing a run"
 
 
 def test_a_balanced_draw_stays_balanced_when_an_assembly_is_excluded(tmp_path):
