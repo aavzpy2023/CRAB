@@ -1,0 +1,26 @@
+CRAB dataset summary
+written 2026-12-24 09:20
+exclusions declared in app/training/datasets/excluded_assemblies.txt: Bacillus_subtilis_best7613
+
+CD-HIT reports: app/training/datasets/clustering/ncrna/per_species
+  reports read                            868
+  input sequences                     924,966
+  clusters                             90,097
+  representatives kept                 90,097
+  of archaeoglobus, methanosarcina, pyrococcus
+    reports read                             12
+    input sequences                      13,741
+    clusters                                448
+    representatives kept                    448
+  leaving
+    reports read                            856
+    input sequences                     911,225
+    clusters                             89,649
+    representatives kept                 89,649
+
+CD-HIT reports: app/training/datasets/clustering/ncrna/ncrnas_final.fasta.clstr
+  reports read                              1
+  input sequences                      89,649
+  clusters                             30,196
+  representatives kept                 30,196
+

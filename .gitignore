@@ -242,6 +242,24 @@ backend/app/training/datasets/*
 # that archaeal records were excluded, and this is the only evidence of which ones; a clone
 # must be able to recheck it with s09_dataset_summary --check-gca. 1 KB, and never changes.
 !backend/app/training/datasets/archaeal_assemblies_removed.txt
+# Exception: the record of the CD-HIT redundancy reduction that built the FASTA, in April 2026,
+# before this repository existed. Section 2 of the paper quotes its before-and-after counts, and
+# until now they could only be recomputed on one disk, from files owned by another account. The
+# per-species reports stay ignored (44 MB) but are hashed in MANIFEST.sha256; these six are the
+# ones a clone needs to show what Methods cites. See that folder's README.md. Each level has to be
+# re-included before its files are, because git cannot re-include a file under an excluded folder.
+!backend/app/training/datasets/clustering/
+backend/app/training/datasets/clustering/*
+!backend/app/training/datasets/clustering/README.md
+!backend/app/training/datasets/clustering/MANIFEST.sha256
+!backend/app/training/datasets/clustering/cdhit_banner.txt
+!backend/app/training/datasets/clustering/clustering_chain_ncrna.txt
+!backend/app/training/datasets/clustering/provenance/
+backend/app/training/datasets/clustering/provenance/*
+!backend/app/training/datasets/clustering/provenance/run_cdhit.sh
+!backend/app/training/datasets/clustering/ncrna/
+backend/app/training/datasets/clustering/ncrna/*
+!backend/app/training/datasets/clustering/ncrna/ncrnas_final.fasta.clstr
 
 # Fitted estimators of a run: a losing model is never published and the winner is
 # kept as its exportable booster (models/*_booster.pkl). The cutoff sidecars, the

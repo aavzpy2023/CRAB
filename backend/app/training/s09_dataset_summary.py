@@ -21,10 +21,22 @@ the file names alone, so a folder of several GB is summarised in a moment.
 ``--check-gca`` answers a different question: are these accessions present at all. It is how the
 claim that no archaeal sequence reaches the training data is verified rather than asserted.
 
+``--clstr`` summarises the CD-HIT reports of the redundancy reduction that built those FASTA, which
+happened before this project started and is documented only by those reports. A ``.clstr`` lists
+every input sequence under the cluster it fell into, so it carries the input count, the number of
+clusters and the representative kept per cluster -- that is, the step's before and after. Pass
+``--clstr-genus`` to subtotal the genera that were discarded between the two clustering passes: the
+remainder it leaves is what entered the pooled pass, so the report itself shows the chain closing
+instead of asserting it.
+
 Run it from ``backend/``::
 
     python -m app.training.s09_dataset_summary
     python -m app.training.s09_dataset_summary --dir /path/to/CDS/fasta --check-gca archaea_gca.txt
+    python -m app.training.s09_dataset_summary --no-fasta \\
+        --clstr app/training/datasets/clustering/ncrna/per_species \\
+        --clstr app/training/datasets/clustering/ncrna/ncrnas_final.fasta.clstr \\
+        --clstr-genus archaeoglobus --clstr-genus methanosarcina --clstr-genus pyrococcus
 """
 import argparse
 import re
@@ -193,6 +205,78 @@ def combined_lines(tallies: List[Tally], kind: str, title: str) -> List[str]:
     return out
 
 
+class ClstrTally:
+    """Input, clusters and representatives recorded by one or more CD-HIT ``.clstr`` reports.
+
+    A report names no parameter and no version, so this counts only what it does record. The
+    representative of a cluster is the member line ending in ``*``; every other member line is a
+    sequence that was collapsed into it.
+    """
+
+    def __init__(self, source: str):
+        self.source = source
+        self.reports = 0
+        self.clusters = 0
+        self.sequences = 0
+        self.representatives = 0
+
+    def add(self, path: Path) -> None:
+        clusters = sequences = representatives = 0
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if line.startswith(">Cluster"):
+                    clusters += 1
+                elif line.strip():
+                    sequences += 1
+                    if line.rstrip().endswith("*"):
+                        representatives += 1
+        self.reports += 1
+        self.clusters += clusters
+        self.sequences += sequences
+        self.representatives += representatives
+
+    def lines(self, label: str = "") -> List[str]:
+        out = [f"CD-HIT reports: {label or self.source}"] if label != "-" else []
+        out += [_row("reports read", self.reports),
+                _row("input sequences", self.sequences),
+                _row("clusters", self.clusters),
+                _row("representatives kept", self.representatives)]
+        return out
+
+
+def is_clstr_of_genus(path: Path, genera: Set[str]) -> bool:
+    """Whether a per-species report belongs to one of ``genera``, by the file name's first token."""
+    return path.name.split("_", 1)[0].lower() in genera
+
+
+def clstr_lines(paths: List[Path], genera: Set[str]) -> List[str]:
+    """Report one CD-HIT source, with the subtotal of ``genera`` and the remainder beside it.
+
+    The remainder is the point of the subtotal: when genera were discarded between two clustering
+    passes, the representatives left here must equal the input of the next pass.
+    """
+    report: List[str] = []
+    for given in paths:
+        reports = sorted(given.glob("*.clstr")) if given.is_dir() else [given]
+        if not reports:
+            report += [f"CD-HIT reports: {given}", _row("reports read", 0), ""]
+            continue
+        total = ClstrTally(str(given))
+        listed = ClstrTally("listed genera")
+        rest = ClstrTally("remainder")
+        for path in reports:
+            total.add(path)
+            (listed if genera and is_clstr_of_genus(path, genera) else rest).add(path)
+        report += total.lines()
+        if genera and listed.reports:
+            report.append(f"  of {', '.join(sorted(genera))}")
+            report += ["  " + line for line in listed.lines("-")]
+            report.append("  leaving")
+            report += ["  " + line for line in rest.lines("-")]
+        report.append("")
+    return report
+
+
 def read_accessions(path: Path) -> Set[str]:
     """Accession digits listed in a file, one per line, with or without the ``GCA_`` prefix.
 
@@ -230,8 +314,14 @@ def main(argv=None) -> int:
                         help="assemblies declared out of training; counted, not applied")
     parser.add_argument("--check-gca", metavar="PATH",
                         help="file of GCA accessions to look for in every source")
+    parser.add_argument("--clstr", action="append", default=[], metavar="PATH",
+                        help="a CD-HIT .clstr report, or a folder of them; repeatable")
+    parser.add_argument("--clstr-genus", action="append", default=[], metavar="NAME",
+                        help="subtotal the per-species reports of this genus, and the remainder "
+                             "beside it; repeatable")
     parser.add_argument("--no-fasta", action="store_true",
-                        help="summarise only the folders given with --dir")
+                        help="summarise only the folders given with --dir or the reports given "
+                             "with --clstr")
     parser.add_argument("--run", help="a run folder, to keep the report with that run's other "
                                       "output in <run>/s09/")
     parser.add_argument("--out", help="where to write the report (default: <run>/s09/, or runs/dataset_summary_<stamp>.txt)")
@@ -256,8 +346,10 @@ def main(argv=None) -> int:
         print(f"reading {path} ...")
         tallies.append(tally_folder(path))
 
-    if not tallies:
-        parser.error("nothing to summarise: give --ncrna/--coding or --dir")
+    clstr_paths = [need_file(Path(p), "a .clstr report, or a folder of them") if not Path(p).is_dir()
+                   else Path(p) for p in args.clstr]
+    if not tallies and not clstr_paths:
+        parser.error("nothing to summarise: give --ncrna/--coding, --dir or --clstr")
 
     report: List[str] = ["CRAB dataset summary",
                          f"written {datetime.now().strftime('%Y-%m-%d %H:%M')}"]
@@ -272,6 +364,10 @@ def main(argv=None) -> int:
             report += section + [""]
     if args.check_gca:
         report += check_lines(need_file(Path(args.check_gca)), tallies) + [""]
+    if clstr_paths:
+        for path in clstr_paths:
+            print(f"reading {path} ...")
+        report += clstr_lines(clstr_paths, {g.lower() for g in args.clstr_genus})
 
     if args.out:
         out = Path(args.out)

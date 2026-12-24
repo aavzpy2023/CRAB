@@ -1,0 +1,25 @@
+CD-HIT's own banner, as printed into the co-author's nohup.out on the work PC.
+
+Transcribed by the user on 2026-12-24 with sudo, because the logs are mode 600 and owned by
+another account. The logs themselves are NOT in this folder; they are on raul-HP-Z820-Workstation
+(SSH fd-andrey) at:
+
+    /media/ProRNALab/NE/NE1/xgboostbacterias/nohup.out
+    /media/ProRNALab/NE/NE1/xgboostbacterias/todos_ncrnas/nohup.out
+    /media/ProRNALab/NE/NE1/xgboostbacterias/todos_ncrnas/ncRNA_top3/clusterncrnas/nohup.out
+    /media/ProRNALab/NE/NE1/xgboostbacterias/todos_ncrnas/ncRNA_top3/clustermrnas/nohup.out
+
+Recover these two lines with:
+
+    sudo grep -hA2 -E '^(Program|Command):' <those files> | sort -u
+
+----------------------------------------------------------------------------------------------
+
+Program: CD-HIT, V4.8.1 (+OpenMP), Mar 22 2020, 15:35:52
+Command: cd-hit-est -i todos_ncrnas_cluster90.fasta -o
+         ncrnas_final.fasta -c 0.9 -n 8 -T 16 -M 0
+
+----------------------------------------------------------------------------------------------
+
+The Command above is the POOLED (inter-species) pass of the ncRNA collection, the one pass that
+run_cdhit.sh does not record. Its parameters are the same as the 868 per-species ones.
