@@ -231,6 +231,9 @@ node_modules/
 # Editor swap files
 *.kate-swp
 
+# A local test file committed by accident in f42122c; the API serves only sample.fasta.
+backend/app/samples/prueba_GDrive.fa
+
 # Training data and run outputs (large, regenerated)
 backend/app/training/datasets/*
 !backend/app/training/datasets/.gitkeep
