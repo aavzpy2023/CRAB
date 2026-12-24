@@ -9,14 +9,23 @@ This is the one command that reproduces the experiment end to end:
     6. train the winner on the whole dataset     (s06_train_full)
    16. draw the taxonomy figure of that run      (s16_taxonomy_figure)
    17. draw the workflow figure of that run      (s17_workflow_figure)
+    7. score the external set with that model    (s07_validate_external)
+   20. draw its F1, seen and unseen species      (s20_seen_unseen_figure)
+   12. score it with CPAT and CPC2               (s12_compare_tools_cpc2_cpat)
+   19. draw the external validation figure       (s19_external_validation_figure)
    15. inventory the data and the run            (s15_artifact_inventory)
 
-The figures close the chain so that they always show the data of the run just made. They take seconds
-and each can be redrawn on its own at any time, from the menu or by its own command.
+The figures come after the training so that they always show the data of the run just made. They take
+seconds and each can be redrawn on its own at any time, from the menu or by its own command.
+
+Step 12 runs CPAT, R and CPC2, which are not Python dependencies of this project. They are looked
+for by themselves (``coding_tools.find_cpat`` and ``find_cpc2``; ``--cpat-home``, ``--cpc2-home`` and
+``--cpc2-python`` name another place) before anything starts, like the complete coding FASTA step 6 needs and the external set, because
+finding one missing after hours of training would be too late. ``--dry-run`` lists what is missing,
+and ``--until 20`` runs everything that comes before CPAT and CPC2.
 
 Step 1, the audit of the external set, is deliberately not here: it is what decides the content of
-step 2, so a person reads its report and then edits the exclusions. Step 7 is not here either, since
-it needs a model and belongs after the training.
+step 2, so a person reads its report and then edits the exclusions.
 
 Each step stops the chain if it fails, so step 6 can never start from a step 5 that did not finish.
 Phase 2 is long: on a laptop, hours. Use ``--until 5`` to stop after the model comparison, which is
@@ -37,11 +46,12 @@ Run it from ``backend/``::
 import argparse
 import sys
 from pathlib import Path
+from typing import Optional
 
 try:
     from app.training import DEFAULT_SEED
     from app.training.modules.steps import (
-        RUNS, banner, check_packages, confirm, default_jobs, launch_dir, publication_notice,
+        DATA, RUNS, banner, check_packages, confirm, default_jobs, launch_dir, publication_notice,
         require_backend_cwd, stamp,
     )
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
@@ -65,11 +75,38 @@ CHAIN = (
     ("6", "train the winner on everything", "s06_train_full"),
     ("16", "draw the taxonomy figure", "s16_taxonomy_figure"),
     ("17", "draw the workflow figure", "s17_workflow_figure"),
+    ("7", "score the external set with that model", "s07_validate_external"),
+    ("20", "draw its F1, seen and unseen species", "s20_seen_unseen_figure"),
+    ("12", "score it with CPAT and CPC2", "s12_compare_tools_cpc2_cpat"),
+    ("19", "draw the external validation figure", "s19_external_validation_figure"),
     ("15", "inventory the data and the run", "s15_artifact_inventory"),
 )
 
+#: Steps that read the trained model's own folder instead of the launch that holds it.
+READ_FULL = ("s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
+             "s19_external_validation_figure", "s20_seen_unseen_figure")
 
-def step_argv(module: str, seed: int, jobs: int, launch: Path) -> list:
+
+def unmet_needs(modules: list, tools: dict) -> list:
+    """What the planned steps need from outside the chain and this machine does not have.
+
+    ``tools`` is what step 12 will be given, so what is checked here is what runs hours later.
+    """
+    from app.training.modules.coding_tools import missing_tools
+
+    needs = []
+    whole = DATA / "cRNA_full.fasta"
+    if "s06_train_full" in modules and not whole.is_file():
+        needs.append(f"step 6: every coding sequence, in {whole}")
+    external = DATA / "ncRNA_top1"
+    if {"s07_validate_external", "s12_compare_tools_cpc2_cpat"} & set(modules) and not external.is_dir():
+        needs.append(f"steps 7 and 12: the external validation set, in {external}")
+    if "s12_compare_tools_cpc2_cpat" in modules:
+        needs += [f"step 12: {tool}" for tool in missing_tools(**tools)]
+    return needs
+
+
+def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[dict] = None) -> list:
     """The arguments each step takes; the steps that only read data take none.
 
     Every training phase is told the same launch folder, so one chain leaves one dated folder
@@ -81,8 +118,12 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path) -> list:
         return ["--seed", str(seed)]
     if module == "s05_fit_compare":
         return ["--n-jobs", str(jobs), "--run", str(launch)]
-    if module == "s16_taxonomy_figure":
-        return ["--run", str(launch / "full")]
+    if module in READ_FULL:
+        argv = ["--run", str(launch / "full")]
+        if module == "s12_compare_tools_cpc2_cpat":
+            for name, value in (tools or {}).items():
+                argv += ["--" + name.replace("_", "-"), str(value)]
+        return argv
     if module in ("s17_workflow_figure", "s15_artifact_inventory"):
         return ["--run", str(launch)]
     return []
@@ -96,6 +137,10 @@ def main(argv=None) -> int:
     parser.add_argument("--n-jobs", type=int, default=None)
     parser.add_argument("--run", type=Path, default=None,
                         help="the launch folder for all of it (default: a new runs/<date>_<time>)")
+    parser.add_argument("--cpat-home", type=Path, help="folder of CPAT's programs (default: found by itself)")
+    parser.add_argument("--cpc2-home", type=Path, help="folder of CPC2's release (default: found by itself)")
+    parser.add_argument("--cpc2-python", type=Path,
+                        help="interpreter for CPC2, with biopython and six (default: the one beside CPAT)")
     parser.add_argument("--dry-run", action="store_true", help="print the chain and start nothing")
     parser.add_argument("--yes", action="store_true",
                         help="answer the confirmation in advance, for an unattended launch")
@@ -116,16 +161,32 @@ def main(argv=None) -> int:
     print(f"   everything of this launch goes under {target}/")
     for number, label, module in planned:
         print(f"     {number}. {label}  (python -m app.training.{module})")
+    from app.training.modules.coding_tools import CPAT_HOME, CPC2_HOME
+
+    # Absolute, because CPC2 runs from its own folder; not resolved, because the ``python`` of a
+    # virtual environment is a link, and following it leaves the environment.
+    cpat_home = (args.cpat_home or CPAT_HOME).expanduser().absolute()
+    tools = {"cpat_home": cpat_home, "cpc2_home": (args.cpc2_home or CPC2_HOME).expanduser().absolute(),
+             "cpc2_python": str((args.cpc2_python or cpat_home / "python").expanduser().absolute())}
+    if any(module == "s12_compare_tools_cpc2_cpat" for _, _, module in planned):
+        print(f"   CPAT from {tools['cpat_home']}\n   CPC2 from {tools['cpc2_home']}")
+    needs = unmet_needs([module for _, _, module in planned], tools)
+    if needs:
+        print("\n   This machine lacks:\n" + "\n".join(f"     - {need}" for need in needs))
     if args.dry_run:
         print("\n   (dry run: nothing started)")
         return 0
 
+    if not args.yes and not sys.stdin.isatty():
+        raise SystemExit(
+            "   Nothing started: there is no terminal to ask, and this chain takes hours.\n"
+            "   Add --yes to run it unattended (tmux, nohup, a script)."
+        )
+    if needs:
+        raise SystemExit("   Nothing started: the chain would stop at " + needs[0].partition(":")[0]
+                         + ", hours from now, for want of what is listed above.\n"
+                           "   --until ends the chain before the step that needs it.")
     if not args.yes:
-        if not sys.stdin.isatty():
-            raise SystemExit(
-                "   Nothing started: there is no terminal to ask, and this chain takes hours.\n"
-                "   Add --yes to run it unattended (tmux, nohup, a script)."
-            )
         last = planned[-1]
         if not confirm(f"\n   Start it? {len(planned)} steps, ending at step {last[0]} "
                        f"({last[1]}); step 6 alone takes hours", "no"):
@@ -138,7 +199,7 @@ def main(argv=None) -> int:
     launch.mkdir(parents=True, exist_ok=True)
     for number, label, module in planned:
         step = importlib.import_module(f"app.training.{module}")
-        code = step.main(step_argv(module, args.seed, jobs, launch))
+        code = step.main(step_argv(module, args.seed, jobs, launch, tools))
         if code != 0:
             print(f"\n   STOPPED at step {number} ({label}): it returned {code}. "
                   f"Nothing after it was run.")

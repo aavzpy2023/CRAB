@@ -95,8 +95,22 @@ conda run -n crabenv pip install -c backend/constraints-paper.txt -e "backend[al
 ```
 
 `backend/constraints-paper.txt` says which versions and why; `backend/requirements-lock.txt` is the
-full list of what that produced, down to the transitive dependencies. CPC2 is not on PyPI and is
-installed from its own release, run with this same interpreter.
+full list of what that produced, down to the transitive dependencies. CPC2 is not on PyPI: unpack its
+own release and compile the libsvm it brings (Linux or macOS, with `make` and a C++ compiler):
+
+```bash
+mkdir -p ~/crab-tools && cd ~/crab-tools
+curl -L https://github.com/gao-lab/CPC2_standalone/archive/refs/tags/v1.0.1.tar.gz | tar xz
+cd CPC2_standalone-1.0.1/libs/libsvm && tar xzf libsvm-3.18.tar.gz
+cd libsvm-3.18 && make clean && make
+```
+
+Both are then found without further settings. From `backend/`, this says whether anything is missing
+for the whole protocol, and starts nothing:
+
+```bash
+conda run -n crabenv python -m app.training.s00_run_all --dry-run
+```
 
 #### Frontend Setup
 

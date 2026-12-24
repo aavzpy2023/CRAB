@@ -583,6 +583,7 @@ def test_declining_the_confirmation_imports_no_step(monkeypatch):
     monkeypatch.setattr(s00_run_all.sys, "stdin",
                         type("Terminal", (), {"isatty": staticmethod(lambda: True)})())
     monkeypatch.setattr(s00_run_all, "confirm", lambda *args, **kwargs: False)
+    monkeypatch.setattr(s00_run_all, "unmet_needs", lambda modules, tools: [])  # not what is under test
 
     def refuse(name, *args, **kwargs):
         raise AssertionError(f"a declined chain imported {name}")

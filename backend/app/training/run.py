@@ -19,7 +19,9 @@ each time, so after one pass through the menu you know how to run any piece of i
     s08  build a test FASTA from the species a run never trained on
     s16  draw the taxonomy of the training species
     s17  draw the workflow that built the training data
-    s00  all of 2 to 6 and then 16 and 17, in order, without asking
+    s19  draw the external validation, species by species (after s07 and s12)
+    s20  draw CRAB's F1 on species seen and unseen in training (after s07)
+    s00  all of 2 to 6, then 16, 17, 7, 20, 12, 19 and 15, in order, after one confirmation
 
 The order matters and the menu follows it. What each step needs from the one before is stated in
 that step's own file, at the top.
@@ -64,7 +66,9 @@ MENU: List[Tuple[str, str, str]] = [
     ("16", "draw the taxonomy of the training species", "s16_taxonomy_figure"),
     ("17", "draw the workflow that built the training data", "s17_workflow_figure"),
     ("18", "publish a run: the web's model and the paper's run of record", "s18_publish_run"),
-    ("0", "run steps 2 to 6 in order, then the taxonomy and workflow figures and the inventory", "s00_run_all"),
+    ("19", "draw the external validation of CRAB, CPC2 and CPAT, species by species", "s19_external_validation_figure"),
+    ("20", "draw CRAB's F1 on the external species, seen and unseen in training", "s20_seen_unseen_figure"),
+    ("0", "run steps 2 to 6 in order, then the figures, the external validation and the inventory", "s00_run_all"),
 ]
 
 
@@ -84,7 +88,9 @@ def ask_arguments(module: str) -> List[str]:
     if module == "s02_exclude_overlap" and confirm("Count what the exclusions remove? (reads the FASTA)", "no"):
         argv += ["--check"]
     if module == "s00_run_all":
-        argv += ["--until", ask_choice("Last step to run", "15", ("2", "3", "4", "5", "6", "16", "17", "15"))]
+        from app.training.s00_run_all import CHAIN
+        steps = tuple(number for number, _, _ in CHAIN)
+        argv += ["--until", ask_choice("Last step to run", steps[-1], steps)]
     if module == "s01_1_scan_full_cds":
         argv += ["--external-dir", ask("Folder of the external set", "app/training/datasets/ncRNA_top1"),
                  "--coding", ask("Path to the COMPLETE coding FASTA", "app/training/datasets/cRNA_full.fasta"),
@@ -115,6 +121,12 @@ def ask_arguments(module: str) -> List[str]:
         argv += (["--run", run] if run else []) + (["--taxdump", dump] if dump else [])
     if module == "s17_workflow_figure":
         run = ask("Launch folder holding full/ and balanced_fit/ (empty for the newest)", "")
+        argv += ["--run", run] if run else []
+    if module == "s19_external_validation_figure":
+        run = ask("Run folder scored by steps 7 and 12 (empty for the newest full run)", "")
+        argv += ["--run", run] if run else []
+    if module == "s20_seen_unseen_figure":
+        run = ask("Run folder scored by step 7 (empty for the newest full run)", "")
         argv += ["--run", run] if run else []
     if module == "s15_artifact_inventory":
         run = ask("Launch folder to inventory (empty for the published run)", "")

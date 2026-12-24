@@ -77,14 +77,15 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
     runs = {module: s00.step_argv(module, 2027, 4, launch)
             for _, _, module in s00.CHAIN}
     named = {module: argv[argv.index("--run") + 1] for module, argv in runs.items() if "--run" in argv}
-    assert named.pop("s16_taxonomy_figure") == str(launch / "full")  # it reads a phase, not the launch
+    for module in s00.READ_FULL:
+        assert named.pop(module) == str(launch / "full")  # it reads a phase, not the launch
     assert set(named) == {"s04_tune", "s05_fit_compare", "s06_train_full", "s17_workflow_figure",
                           "s15_artifact_inventory"}
     assert set(named.values()) == {str(launch)}
 
 
 @pytest.mark.parametrize("until, expected", [("5", ["2", "3", "4", "5"]), ("6", ["2", "3", "4", "5", "6"]),
-                                             (None, ["2", "3", "4", "5", "6", "16", "17", "15"])])
+                                             (None, ["2", "3", "4", "5", "6", "16", "17", "7", "20", "12", "19", "15"])])
 def test_until_follows_the_chain_and_not_the_spelling_of_the_number(backend, capsys, until, expected):
     """As text "16" sorts before "5", which would draw the figure of a run that was never trained."""
     assert s00.main(["--dry-run", *(["--until", until] if until else [])]) == 0
@@ -108,6 +109,60 @@ def test_the_chain_accepts_the_launch_folder_it_is_given(backend, capsys, monkey
     assert s00.main(["--run", "app/training/runs/mine", "--until", "2", "--yes"]) == 0
     assert "app/training/runs/mine/" in capsys.readouterr().out
     assert (RUNS / "mine").is_dir()
+
+
+def test_a_chain_that_needs_an_absent_tool_stops_before_training(backend, monkeypatch, capsys):
+    """Step 12 comes hours after the start, which is too late to learn that CPAT is not installed."""
+    (backend / "app/training/datasets/ncRNA_top1").mkdir()
+    (backend / "app/training/datasets/cRNA_full.fasta").touch()
+    monkeypatch.setattr("app.training.modules.coding_tools.missing_tools", lambda **tools: ["Rscript"])
+    monkeypatch.setattr("importlib.import_module", lambda name: pytest.fail(f"started {name}"))
+    with pytest.raises(SystemExit, match="Nothing started.*step 12"):
+        s00.main(["--yes"])
+    assert "Rscript" in capsys.readouterr().out
+    assert list(RUNS.iterdir()) == []
+
+
+def test_a_chain_without_the_whole_coding_fasta_stops_before_the_search(backend, monkeypatch):
+    """The laptop holds only the balanced sample: steps 2 to 5 would run for hours and step 6 fail."""
+    monkeypatch.setattr("importlib.import_module", lambda name: pytest.fail(f"started {name}"))
+    with pytest.raises(SystemExit, match="Nothing started.*step 6"):
+        s00.main(["--yes", "--until", "6"])
+    assert s00.unmet_needs(["s04_tune", "s05_fit_compare"], {}) == []
+
+
+def test_the_tools_do_not_hold_back_a_chain_that_ends_before_them(backend, monkeypatch):
+    (backend / "app/training/datasets/ncRNA_top1").mkdir()
+    (backend / "app/training/datasets/cRNA_full.fasta").touch()
+    monkeypatch.setattr("app.training.modules.coding_tools.missing_tools", lambda **tools: ["Rscript"])
+    monkeypatch.setattr("importlib.import_module", lambda name: _ok())
+    assert s00.main(["--yes", "--until", "7"]) == 0
+
+
+def test_step_12_is_given_the_tools_that_were_checked(backend, monkeypatch):
+    """Checking one CPC2 and running another would let the chain fail hours after it said yes."""
+    (backend / "app/training/datasets/ncRNA_top1").mkdir()
+    (backend / "app/training/datasets/cRNA_full.fasta").touch()
+    checked, given = {}, {}
+    monkeypatch.setattr("app.training.modules.coding_tools.missing_tools",
+                        lambda **tools: checked.update(tools) or [])
+
+    def step(name):
+        class _Step:
+            @staticmethod
+            def main(argv):
+                given[name.rpartition(".")[2]] = argv
+                return 0
+        return _Step
+
+    monkeypatch.setattr("importlib.import_module", step)
+    assert s00.main(["--yes", "--cpat-home", "mine/bin", "--cpc2-home", "/opt/cpc2"]) == 0
+    assert checked == {"cpat_home": backend / "mine/bin", "cpc2_home": Path("/opt/cpc2"),
+                       "cpc2_python": str(backend / "mine/bin/python")}
+    argv = given["s12_compare_tools_cpc2_cpat"]
+    assert argv[2:] == ["--cpat-home", str(backend / "mine/bin"), "--cpc2-home", "/opt/cpc2",
+                        "--cpc2-python", str(backend / "mine/bin/python")]
+    assert not any("cpc2" in str(arg) for name, args in given.items() if name[:3] != "s12" for arg in args)
 
 
 def _ok():

@@ -1,0 +1,33 @@
+{
+  "figure": "fig_external_validation.pdf",
+  "format": "pdf",
+  "created": "2026-12-24T14:51:16+00:00",
+  "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s19_external_validation_figure.py",
+  "git_commit": "6061c724f14f8b8a2554c1a330911c62b74e8aa1",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261223_2012/full/s07_validate_external/external_validation.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/s07_validate_external/external_validation.csv",
+      "sha256": "6de6bd1e894c6cf12808b853c0304c6596067613fe3a19a04024468237b9a006",
+      "bytes": 6910
+    },
+    {
+      "path": "app/training/runs/20261223_2012/full/s12_compare_tools_cpc2_cpat/external_comparison.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/s12_compare_tools_cpc2_cpat/external_comparison.csv",
+      "sha256": "2945ceaf6ed43e0b40e92da41d83496c94ddebf1abd4ea7e4a6b9207dbbd7a76",
+      "bytes": 12107
+    }
+  ],
+  "rows": "35 species, 3,683 ncRNA, 139,875 CDS",
+  "seed": null,
+  "size": {
+    "width_mm": 165.1,
+    "height_mm": 173.5,
+    "venue": "gdocs",
+    "note": ""
+  },
+  "software": {
+    "python": "3.13.13",
+    "matplotlib": "3.11.0"
+  }
+}

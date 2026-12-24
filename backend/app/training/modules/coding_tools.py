@@ -9,18 +9,49 @@ twice. Neither tool is a dependency of this project; both are looked for and rep
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
-#: Where the two programs are looked for when no flag names them. Neither is installed by this
-#: project: CPAT is a Python package of its own (``pip install CPAT``, plus R), and CPC2 is a
-#: repository that is cloned and whose bundled libsvm is compiled.
-CPAT_HOME = Path.home() / ".local/share/crab-tools/cpat-venv/bin"
-CPC2_HOME = Path.home() / ".local/share/crab-tools/cpc2-src/CPC2_standalone-1.0.1"
+#: Folders that may hold the two programs, the documented one first.
+TOOL_FOLDERS = (Path.home() / "crab-tools", Path.home() / ".local/share/crab-tools")
+
+CPC2_RECIPE = """\
+         mkdir -p ~/crab-tools && cd ~/crab-tools
+         curl -L https://github.com/gao-lab/CPC2_standalone/archive/refs/tags/v1.0.1.tar.gz | tar xz
+         cd CPC2_standalone-1.0.1/libs/libsvm && tar xzf libsvm-3.18.tar.gz
+         cd libsvm-3.18 && make clean && make"""
+
+
+def find_cpat(folders: Sequence[Path] = TOOL_FOLDERS) -> Path:
+    """The folder of CPAT's programs: the environment running this, PATH, then ``folders``.
+
+    The environment comes first because the README's recipe installs CPAT and R in it, and calling
+    its Python by path, without activating it, leaves its programs out of PATH.
+    """
+    here = Path(sys.executable).parent
+    on_path = shutil.which("cpat")
+    candidates = [here, *([Path(on_path).parent] if on_path else []),
+                  *(found for folder in folders for found in sorted(folder.glob("*/bin")))]
+    return next((folder for folder in candidates if shutil.which("cpat", path=str(folder))), here)
+
+
+def find_cpc2(folders: Sequence[Path] = TOOL_FOLDERS) -> Path:
+    """CPC2's release, unpacked in one of ``folders`` or one level below; else where it should go."""
+    for folder in folders:
+        for script in (*sorted(folder.glob("*/bin/CPC2.py")), *sorted(folder.glob("*/*/bin/CPC2.py"))):
+            return script.parents[1]
+    return folders[0] / "CPC2_standalone-1.0.1"
+
+
+#: What the steps use when no flag names another place. Neither tool is installed by this project:
+#: CPAT is a Python package of its own that also needs R, and CPC2 a release whose libsvm is compiled.
+CPAT_HOME = find_cpat()
+CPC2_HOME = find_cpc2()
 
 
 def generated_id(index: int, is_ncrna: bool) -> str:
@@ -34,6 +65,29 @@ def tool_binary(name: str, home: Path, hint: str) -> Path:
     if found is None:
         raise SystemExit(f"coding tools: {name} not found (looked on PATH and in {home}).\n    {hint}")
     return Path(found)
+
+
+def missing_tools(cpat_home: Path, cpc2_home: Path, cpc2_python: str) -> List[str]:
+    """What this machine lacks to run CPAT and CPC2, so a long chain can say so before it starts."""
+    on_path = cpat_environment(cpat_home)["PATH"]
+    missing = [f"{name}: {cure}" for name, cure in (
+        ("make_hexamer_tab", 'pip install "CPAT==3.0.5"'), ("make_logitModel", 'pip install "CPAT==3.0.5"'),
+        ("cpat", 'pip install "CPAT==3.0.5"'),
+        ("Rscript", "conda install -c conda-forge r-base (CPAT fits its model in R)"),
+    ) if not shutil.which(name, path=on_path)]
+    svm = cpc2_home / "libs" / "libsvm" / "libsvm-3.18"
+    if not (cpc2_home / "bin" / "CPC2.py").is_file():
+        missing.append(f"CPC2, looked for in {cpc2_home}. To install it:\n{CPC2_RECIPE}")
+    elif not all(shutil.which(name, path=str(svm)) for name in ("svm-scale", "svm-predict")):
+        missing.append(f"CPC2's libsvm, which is not compiled: run make in {svm}")
+    try:
+        ready = subprocess.run([cpc2_python, "-c", "import Bio, numpy, six"],
+                               capture_output=True).returncode == 0
+    except OSError:
+        ready = False
+    if not ready:
+        missing.append(f"a Python for CPC2 with biopython, numpy and six; {cpc2_python} is not one")
+    return missing
 
 
 def run(command: List[str], cwd: Optional[Path] = None, env: Optional[Dict] = None) -> None:
@@ -118,9 +172,7 @@ def cpc2_scores(fasta: Path, out_prefix: Path, cpc2_home: Path, python: str) -> 
     """
     script = cpc2_home / "bin" / "CPC2.py"
     if not script.is_file():
-        raise SystemExit(f"coding tools: CPC2 not found at {script}.\n"
-                         "    Download the Python 3 release and compile its bundled libsvm:\n"
-                         "    https://github.com/gao-lab/CPC2_standalone/releases (v1.0.1)")
+        raise SystemExit(f"coding tools: CPC2 not found at {script}. To install it:\n{CPC2_RECIPE}")
     env = {**os.environ, "CPC_HOME": str(cpc2_home)}
     # Absolute, because this runs from CPC2's own folder: its libsvm is found by a path relative to
     # the script, so the command cannot keep the caller's working directory. A relative --run, which

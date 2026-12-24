@@ -248,3 +248,53 @@ def test_cpc2_is_given_absolute_paths_because_it_runs_from_its_own_folder(tmp_pa
     assert given, seen["command"]
     for arg in given:
         assert Path(arg).is_absolute(), f"CPC2 cannot resolve {arg} from {home}"
+
+
+def program(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch(mode=0o755)
+    return path
+
+
+def test_the_tools_are_found_where_the_readme_and_our_machines_put_them(tmp_path, monkeypatch):
+    """A reviewer follows the recipe and runs the chain; there is no path left to remember."""
+    import app.training.modules.coding_tools as ct
+
+    env, documented, older = tmp_path / "env/bin", tmp_path / "crab-tools", tmp_path / "share"
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(ct.sys, "executable", str(env / "python"))
+    assert ct.find_cpat((documented, older)) == env  # nowhere: the message then names this environment
+    assert ct.find_cpc2((documented, older)) == documented / "CPC2_standalone-1.0.1"
+
+    program(older / "cpat-venv/bin/cpat")
+    program(older / "cpc2-src/CPC2_standalone-1.0.1/bin/CPC2.py")
+    assert ct.find_cpat((documented, older)) == older / "cpat-venv/bin"
+    assert ct.find_cpc2((documented, older)) == older / "cpc2-src/CPC2_standalone-1.0.1"
+
+    program(env / "cpat")
+    program(documented / "CPC2_standalone-1.0.1/bin/CPC2.py")
+    assert ct.find_cpat((documented, older)) == env
+    assert ct.find_cpc2((documented, older)) == documented / "CPC2_standalone-1.0.1"
+
+
+def test_only_what_is_absent_is_reported_missing(tmp_path, monkeypatch):
+    import app.training.modules.coding_tools as ct
+
+    cpat, cpc2, state = tmp_path / "cpat", tmp_path / "cpc2", {"returncode": 0}
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(ct.subprocess, "run", lambda *a, **k: type("R", (), dict(state))())
+
+    def missing():
+        return " | ".join(ct.missing_tools(cpat, cpc2, "python"))
+
+    for name in ("cpat", "make_hexamer_tab", "make_logitModel"):
+        program(cpat / name)
+    assert missing().startswith("Rscript") and "curl -L" in missing()  # it says how to get CPC2
+    program(cpat / "Rscript")
+    program(cpc2 / "bin/CPC2.py")
+    assert "not compiled" in missing() and "Rscript" not in missing()
+    for name in ("svm-scale", "svm-predict"):
+        program(cpc2 / "libs/libsvm/libsvm-3.18" / name)
+    assert missing() == ""
+    state["returncode"] = 1
+    assert "biopython" in missing()
