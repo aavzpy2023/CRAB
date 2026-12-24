@@ -9,6 +9,11 @@ step then checks that each stage starts from what the one before it left, and re
 chain that does not close, because a diagram whose numbers do not subtract is the first thing a
 reviewer finds.
 
+The two model boxes carry the step of ``s22_methodology_figure`` they stand for, since this diagram
+shows where the data go and that one shows what was done to them; the number comes from that module,
+so inserting a step there renumbers both figures at once. ``--methodology-figure`` adds its number in
+the manuscript ("step 4 of Fig. 2").
+
 The counts leave out the archaeal assemblies from the first box on. They were discarded after the
 within-species pass, but that pass ran one species at a time, so leaving them out earlier changes no
 other number. Methods quotes the totals with them; the same reports hold both.
@@ -29,6 +34,7 @@ try:
     from app.training.modules.dataset import FEATURE_COLUMNS
     from app.training.modules.pipeline import select_winner
     from app.training.modules.steps import DATA, banner, finished_runs, need_file, require_backend_cwd, step_dir
+    from app.training.s22_methodology_figure import number as methodology_step
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -138,8 +144,13 @@ def load_workflow(launch: Path, clustering: Path, species_table: Path) -> Workfl
         cv_comparison=comparison["cv"], cv_final=config["cv"])
 
 
-def draw(ax, flow: Workflow, width: float, height: float) -> None:
-    """The diagram in millimetres, so that every box is laid out at its printed size."""
+def draw(ax, flow: Workflow, width: float, height: float, cites: str = "") -> None:
+    """The diagram in millimetres, so that every box is laid out at its printed size.
+
+    ``cites`` is the methodology figure's number in the manuscript, which turns the two model boxes'
+    step tags into "step 4 of Fig. 2"; left out, they read "step 4" and the caption has to say which
+    figure numbers the steps.
+    """
     from matplotlib.patches import FancyBboxPatch
 
     ax.set(xlim=(0, width), ylim=(height, 0))
@@ -212,15 +223,19 @@ def draw(ax, flow: Workflow, width: float, height: float) -> None:
     box(x[4], row_y["coding_protein"], box_w, row_h, "Complete\ndataset", f"{n_nc + n_cds:,}",
         f"1:{n_cds / n_nc:.1f}\n{n_species:,} species", grey)
 
-    def model(y, title, body, cv, edge):
+    def model(y, title, body, cv, edge, stage):
         ax.add_patch(FancyBboxPatch((x[5], y), box_w, row_h, boxstyle="round,pad=0,rounding_size=1.2",
                                     facecolor="white", edgecolor="0.3", linewidth=edge))
         ax.text(x[5] + box_w / 2, y + 1.6, title, ha="center", va="top", fontsize=7, weight="bold")
         ax.text(x[5] + box_w / 2, y + 5.6, body, ha="center", va="top", fontsize=7, linespacing=1.15)
+        # The step of the methodology figure this box stands for: that one holds the search, the
+        # threshold rule and how the algorithm was chosen, which this diagram deliberately does not.
+        ax.text(x[5] + box_w / 2, y + row_h - 5.4, f"step {methodology_step(stage)}{cites}", ha="center",
+                va="bottom", fontsize=6.5, color="0.35", style="italic")
         ax.text(x[5] + box_w / 2, y + row_h - 1.6, f"{cv}-fold grouped CV", ha="center", va="bottom", fontsize=7)
 
-    model(row_y["ncRNA"], "Comparison", "\n".join(flow.models), flow.cv_comparison, 0.7)
-    model(row_y["coding_protein"], "CRAB classifier", flow.winner, flow.cv_final, 1.4)
+    model(row_y["ncRNA"], "Comparison", "\n".join(flow.models), flow.cv_comparison, 0.7, "selection")
+    model(row_y["coding_protein"], "CRAB classifier", flow.winner, flow.cv_final, 1.4, "final")
     for y in (top, bottom):
         path((x[4] + box_w, y), (x[5], y))
     down = x[5] + box_w / 2
@@ -237,6 +252,8 @@ def main(argv=None) -> int:
     parser.add_argument("--out", help="where to write (default: <run>/full/s17_workflow_figure)")
     parser.add_argument("--venue", default="default", choices=sorted(ps.VENUES),
                         help="journal, for the column width")
+    parser.add_argument("--methodology-figure", default="",
+                        help="its number in the manuscript, so the step tags read 'step 4 of Fig. 2'")
     args = parser.parse_args(argv)
 
     require_backend_cwd()
@@ -259,7 +276,7 @@ def main(argv=None) -> int:
     width, height = ps.width_mm("double", args.venue)[0], 76.0
     fig, ax = ps.figure(width="double", height_mm=height, venue=args.venue, constrained=False)
     ax.set_position((0, 0, 1, 1))
-    draw(ax, flow, width, height)
+    draw(ax, flow, width, height, f" of Fig. {args.methodology_figure}" if args.methodology_figure else "")
     sources = [clustering / "assemblies_retrieved.txt", *(clustering / report for report, _ in CLASSES.values()),
                species_table, *(launch / phase / name for phase in ("full", "balanced_fit")
                                 for name in ("run_config.json", "species_counts.csv")),

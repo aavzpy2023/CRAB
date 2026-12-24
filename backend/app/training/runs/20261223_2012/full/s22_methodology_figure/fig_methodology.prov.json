@@ -1,0 +1,51 @@
+{
+  "figure": "fig_methodology.pdf",
+  "format": "pdf",
+  "created": "2026-12-24T16:41:28+00:00",
+  "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s22_methodology_figure.py",
+  "git_commit": "5197090cf005d1f833734682ce88d661ca577e84",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261223_2012/full/run_config.json",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/run_config.json",
+      "sha256": "603bdc3c302234ef157817ef6e963a30f449e80d3f888a5df5406ebadf455aaf",
+      "bytes": 3126
+    },
+    {
+      "path": "app/training/runs/20261223_2012/full/results.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/results.csv",
+      "sha256": "c4caafbc26791ae74b393f1604ef011e8170a133895b3aa62c49a7632c74b00e",
+      "bytes": 872
+    },
+    {
+      "path": "app/training/runs/20261223_2012/balanced_fit/run_config.json",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/balanced_fit/run_config.json",
+      "sha256": "fff3e38d31373c6ce90a797bb047ceb7d60a62518d0b58d23ea486b2886f0b6b",
+      "bytes": 3089
+    },
+    {
+      "path": "app/training/runs/20261223_2012/balanced_fit/results.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/balanced_fit/results.csv",
+      "sha256": "b075f23015f40a36ebd25fe3fa6515855acbfaf9bcaca625ae878e728ed7b46c",
+      "bytes": 1685
+    },
+    {
+      "path": "app/training/runs/20261223_2012/full/species_counts.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/species_counts.csv",
+      "sha256": "1d66b65b6a55754380197b1ff830244fe0f11e6e3a65941b194cfd81f8dd7260",
+      "bytes": 30588
+    }
+  ],
+  "rows": "every setting of the diagram; see load_protocol",
+  "seed": null,
+  "size": {
+    "width_mm": 180.0,
+    "height_mm": 63.0,
+    "venue": "default",
+    "note": ""
+  },
+  "software": {
+    "python": "3.13.13",
+    "matplotlib": "3.11.0"
+  }
+}

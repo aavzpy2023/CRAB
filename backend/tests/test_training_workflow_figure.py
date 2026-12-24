@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from app.training.s09_dataset_summary import clstr_lines, tally_fasta
-from app.training.s17_workflow_figure import load_workflow, main, read_chain
+from app.training.s17_workflow_figure import draw, load_workflow, main, read_chain
 
 
 def clstr(path, clusters):
@@ -81,6 +81,20 @@ def test_passes_that_do_not_follow_each_other_are_refused(project):
     report.write_text(head + "input sequences" + tail.replace("4", "9", 1))
     with pytest.raises(SystemExit, match="pooled pass read 9"):
         load(project)
+
+
+def test_the_model_boxes_cite_the_steps_of_the_methodology_figure(project):
+    """A reader who wants the search, the threshold rule or why XGBoost goes to the other figure."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots()
+    draw(ax, load(project), 180.0, 76.0, " of Fig. 2")
+    drawn = {text.get_text() for text in ax.texts}
+    plt.close(fig)
+    assert {"step 4 of Fig. 2", "step 5 of Fig. 2"} <= drawn
 
 
 def test_the_figure_and_its_record_are_written_in_the_run(project):

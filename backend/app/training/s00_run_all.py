@@ -9,14 +9,26 @@ This is the one command that reproduces the experiment end to end:
     6. train the winner on the whole dataset     (s06_train_full)
    16. draw the taxonomy figure of that run      (s16_taxonomy_figure)
    17. draw the workflow figure of that run      (s17_workflow_figure)
+   22. draw the methodology figure               (s22_methodology_figure)
     7. score the external set with that model    (s07_validate_external)
    20. draw its F1, seen and unseen species      (s20_seen_unseen_figure)
    12. score it with CPAT and CPC2               (s12_compare_tools_cpc2_cpat)
    19. draw the external validation figure       (s19_external_validation_figure)
+ 14.1. count the Rfam validation set             (s14_1_rfam_benchmark)
+   14. score the Rfam set with that model        (s14_validate_rfam)
+   21. draw its errors, class by class           (s21_rfam_error_figure)
+   10. explain that model with SHAP              (s10_shap)
+   11. draw the SHAP figures                     (s11_shap_figures)
    15. inventory the data and the run            (s15_artifact_inventory)
 
 The figures come after the training so that they always show the data of the run just made. They take
 seconds and each can be redrawn on its own at any time, from the menu or by its own command.
+
+Steps 10 and 11 come last, before the inventory only, because SHAP on the full-data model takes hours
+while everything before it takes minutes: ``--until 21`` gives the whole protocol without them (user
+decision, 2026-12-24). The Rfam steps join the chain for the same reason the figures did — the
+section's sensitivities must come out of the run that produced the model they describe — and 14.1
+precedes 14 because it is what says how many sequences each category holds.
 
 Step 12 runs CPAT, R and CPC2, which are not Python dependencies of this project. They are looked
 for by themselves (``coding_tools.find_cpat`` and ``find_cpc2``; ``--cpat-home``, ``--cpc2-home`` and
@@ -45,6 +57,7 @@ Run it from ``backend/``::
 """
 import argparse
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Optional
 
@@ -75,16 +88,38 @@ CHAIN = (
     ("6", "train the winner on everything", "s06_train_full"),
     ("16", "draw the taxonomy figure", "s16_taxonomy_figure"),
     ("17", "draw the workflow figure", "s17_workflow_figure"),
+    ("22", "draw the methodology figure", "s22_methodology_figure"),
     ("7", "score the external set with that model", "s07_validate_external"),
     ("20", "draw its F1, seen and unseen species", "s20_seen_unseen_figure"),
     ("12", "score it with CPAT and CPC2", "s12_compare_tools_cpc2_cpat"),
     ("19", "draw the external validation figure", "s19_external_validation_figure"),
+    ("14.1", "count the Rfam validation set", "s14_1_rfam_benchmark"),
+    ("14", "score the Rfam set with that model", "s14_validate_rfam"),
+    ("21", "draw its errors, class by class", "s21_rfam_error_figure"),
+    ("10", "explain that model with SHAP", "s10_shap"),
+    ("11", "draw the SHAP figures", "s11_shap_figures"),
     ("15", "inventory the data and the run", "s15_artifact_inventory"),
 )
 
-#: Steps that read the trained model's own folder instead of the launch that holds it.
+#: Steps that work inside the trained model's own phase folder instead of the launch that holds it.
 READ_FULL = ("s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
-             "s19_external_validation_figure", "s20_seen_unseen_figure")
+             "s19_external_validation_figure", "s20_seen_unseen_figure",
+             "s14_1_rfam_benchmark", "s14_validate_rfam", "s21_rfam_error_figure",
+             "s10_shap", "s11_shap_figures")
+
+#: Steps that draw, and so need matplotlib; 10 and 11 need ``shap`` as well.
+PLOTTING = ("s16_taxonomy_figure", "s17_workflow_figure", "s22_methodology_figure",
+            "s19_external_validation_figure", "s20_seen_unseen_figure", "s21_rfam_error_figure",
+            "s11_shap_figures")
+
+#: What steps 14.1 and 14 read, under ``DATA``; a test ties this list to the steps' own constants.
+RFAM_INPUTS = (
+    "rfam/benchmark/regiones_bacteria_benchmark.tsv",
+    "rfam/benchmark/Rfam_bacteria1_80.fa",
+    "rfam/benchmark/secuencias_excluidas90.txt",
+    "rfam/benchmark/Rfam_sin_similitud90.fa",
+    "rfam/benchmark/resultados_independencia/familias_entrenamiento.csv",
+)
 
 
 def unmet_needs(modules: list, tools: dict) -> list:
@@ -93,16 +128,29 @@ def unmet_needs(modules: list, tools: dict) -> list:
     ``tools`` is what step 12 will be given, so what is checked here is what runs hours later.
     """
     from app.training.modules.coding_tools import missing_tools
+    from app.training.s10_shap import INSTALL_HINT
 
     needs = []
+    planned = set(modules)
     whole = DATA / "cRNA_full.fasta"
     if "s06_train_full" in modules and not whole.is_file():
         needs.append(f"step 6: every coding sequence, in {whole}")
     external = DATA / "ncRNA_top1"
-    if {"s07_validate_external", "s12_compare_tools_cpc2_cpat"} & set(modules) and not external.is_dir():
+    if {"s07_validate_external", "s12_compare_tools_cpc2_cpat"} & planned and not external.is_dir():
         needs.append(f"steps 7 and 12: the external validation set, in {external}")
     if "s12_compare_tools_cpc2_cpat" in modules:
         needs += [f"step 12: {tool}" for tool in missing_tools(**tools)]
+    if {"s14_1_rfam_benchmark", "s14_validate_rfam"} & planned:
+        rfam = DATA / "rfam"
+        if not rfam.is_dir():
+            needs.append(f"steps 14.1 and 14: the co-author's Rfam set, in {rfam}")
+        else:
+            needs += [f"steps 14.1 and 14: {DATA / name}" for name in RFAM_INPUTS
+                      if not (DATA / name).is_file()]
+    if set(PLOTTING) & planned and not find_spec("matplotlib"):
+        needs.append(f"the figure steps: matplotlib ({INSTALL_HINT})")
+    if {"s10_shap", "s11_shap_figures"} & planned and not find_spec("shap"):
+        needs.append(f"steps 10 and 11: shap ({INSTALL_HINT})")
     return needs
 
 
@@ -124,7 +172,7 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[d
             for name, value in (tools or {}).items():
                 argv += ["--" + name.replace("_", "-"), str(value)]
         return argv
-    if module in ("s17_workflow_figure", "s15_artifact_inventory"):
+    if module in ("s17_workflow_figure", "s22_methodology_figure", "s15_artifact_inventory"):
         return ["--run", str(launch)]
     return []
 

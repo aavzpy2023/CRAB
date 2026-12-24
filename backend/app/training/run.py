@@ -19,10 +19,12 @@ each time, so after one pass through the menu you know how to run any piece of i
     s08  build a test FASTA from the species a run never trained on
     s16  draw the taxonomy of the training species
     s17  draw the workflow that built the training data
+    s22  draw the protocol as six numbered steps (the methodology figure)
     s19  draw the external validation, species by species (after s07 and s12)
     s20  draw CRAB's F1 on species seen and unseen in training (after s07)
     s21  draw the Rfam validation errors, class by class (after s14)
-    s00  all of 2 to 6, then 16, 17, 7, 20, 12, 19 and 15, in order, after one confirmation
+    s00  all of 2 to 6, then 16, 17, 22, 7, 20, 12, 19, 14.1, 14, 21, 10, 11 and 15, in order,
+         after one confirmation
 
 The order matters and the menu follows it. What each step needs from the one before is stated in
 that step's own file, at the top.
@@ -70,6 +72,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("19", "draw the external validation of CRAB, CPC2 and CPAT, species by species", "s19_external_validation_figure"),
     ("20", "draw CRAB's F1 on the external species, seen and unseen in training", "s20_seen_unseen_figure"),
     ("21", "draw the Rfam validation errors, class by class", "s21_rfam_error_figure"),
+    ("22", "draw the protocol as six numbered steps (the methodology figure)", "s22_methodology_figure"),
     ("0", "run steps 2 to 6 in order, then the figures, the external validation and the inventory", "s00_run_all"),
 ]
 

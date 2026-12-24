@@ -57,6 +57,19 @@ def out_of(calls):
     return calls["argv"][calls["argv"].index("--out") + 1]
 
 
+def tail_of_the_chain(backend, monkeypatch):
+    """What steps 14.1 to 11 need from outside: the co-author's Rfam files and the ``interpret`` extra.
+
+    The extra is optional on purpose, so its presence is asserted rather than required of the machine
+    running the tests.
+    """
+    for name in s00.RFAM_INPUTS:
+        path = backend / "app" / "training" / "datasets" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    monkeypatch.setattr(s00, "find_spec", lambda name: object())
+
+
 def test_a_launch_holds_its_phases_and_their_steps(backend):
     launch = launch_dir("20261223_1930")
     assert launch == RUNS / "20261223_1930"
@@ -80,16 +93,17 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
     for module in s00.READ_FULL:
         assert named.pop(module) == str(launch / "full")  # it reads a phase, not the launch
     assert set(named) == {"s04_tune", "s05_fit_compare", "s06_train_full", "s17_workflow_figure",
-                          "s15_artifact_inventory"}
+                          "s22_methodology_figure", "s15_artifact_inventory"}
     assert set(named.values()) == {str(launch)}
 
 
 @pytest.mark.parametrize("until, expected", [("5", ["2", "3", "4", "5"]), ("6", ["2", "3", "4", "5", "6"]),
-                                             (None, ["2", "3", "4", "5", "6", "16", "17", "7", "20", "12", "19", "15"])])
+                                             (None, ["2", "3", "4", "5", "6", "16", "17", "22", "7", "20",
+                                                     "12", "19", "14.1", "14", "21", "10", "11", "15"])])
 def test_until_follows_the_chain_and_not_the_spelling_of_the_number(backend, capsys, until, expected):
     """As text "16" sorts before "5", which would draw the figure of a run that was never trained."""
     assert s00.main(["--dry-run", *(["--until", until] if until else [])]) == 0
-    printed = [line.split(".")[0].strip() for line in capsys.readouterr().out.splitlines()
+    printed = [line.split(". ")[0].strip() for line in capsys.readouterr().out.splitlines()
                if "(python -m app.training." in line]
     assert printed == expected
 
@@ -131,6 +145,42 @@ def test_a_chain_without_the_whole_coding_fasta_stops_before_the_search(backend,
     assert s00.unmet_needs(["s04_tune", "s05_fit_compare"], {}) == []
 
 
+def test_the_chain_checks_exactly_the_rfam_files_the_steps_read(backend):
+    """A list of its own would drift from the steps and let the chain start without a file."""
+    from app.training import s14_1_rfam_benchmark as bench
+    from app.training import s14_validate_rfam as rfam
+
+    read = {bench.REGIONS, bench.FASTA, bench.EXCLUDED, bench.RETAINED,
+            rfam.REGIONS, rfam.FASTA, rfam.RETAINED, rfam.FAMILIES_IN_TRAINING}
+    datasets = bench.RFAM_DIR.parent  # app/training/datasets, which DATA names relative to backend/
+    assert set(s00.RFAM_INPUTS) == {str(path.relative_to(datasets)) for path in read}
+
+
+def test_a_chain_without_the_rfam_set_stops_before_training(backend, monkeypatch, capsys):
+    """The set is 70 MB and git-ignored, so a fresh clone reaches step 14.1 with nothing to score."""
+    (backend / "app/training/datasets/ncRNA_top1").mkdir()
+    (backend / "app/training/datasets/cRNA_full.fasta").touch()
+    monkeypatch.setattr("app.training.modules.coding_tools.missing_tools", lambda **tools: [])
+    monkeypatch.setattr(s00, "find_spec", lambda name: object())
+    monkeypatch.setattr("importlib.import_module", lambda name: pytest.fail(f"started {name}"))
+    with pytest.raises(SystemExit, match="Nothing started.*steps 14.1 and 14"):
+        s00.main(["--yes"])
+    assert "datasets/rfam" in capsys.readouterr().out
+
+
+def test_a_chain_without_the_interpret_extra_stops_before_training(backend, monkeypatch, capsys):
+    """``shap`` and ``matplotlib`` are an optional extra: absent, steps 10 and 11 fail at the end."""
+    (backend / "app/training/datasets/ncRNA_top1").mkdir()
+    (backend / "app/training/datasets/cRNA_full.fasta").touch()
+    tail_of_the_chain(backend, monkeypatch)
+    monkeypatch.setattr("app.training.modules.coding_tools.missing_tools", lambda **tools: [])
+    monkeypatch.setattr(s00, "find_spec", lambda name: None if name == "shap" else object())
+    monkeypatch.setattr("importlib.import_module", lambda name: pytest.fail(f"started {name}"))
+    with pytest.raises(SystemExit, match="Nothing started.*steps 10 and 11"):
+        s00.main(["--yes"])
+    assert "interpret" in capsys.readouterr().out
+
+
 def test_the_tools_do_not_hold_back_a_chain_that_ends_before_them(backend, monkeypatch):
     (backend / "app/training/datasets/ncRNA_top1").mkdir()
     (backend / "app/training/datasets/cRNA_full.fasta").touch()
@@ -143,6 +193,7 @@ def test_step_12_is_given_the_tools_that_were_checked(backend, monkeypatch):
     """Checking one CPC2 and running another would let the chain fail hours after it said yes."""
     (backend / "app/training/datasets/ncRNA_top1").mkdir()
     (backend / "app/training/datasets/cRNA_full.fasta").touch()
+    tail_of_the_chain(backend, monkeypatch)
     checked, given = {}, {}
     monkeypatch.setattr("app.training.modules.coding_tools.missing_tools",
                         lambda **tools: checked.update(tools) or [])

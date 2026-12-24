@@ -293,9 +293,10 @@ backend/app/training/runs/**/s11_shap_figures/**/fig_shap_dependence.csv
 # run's own folder is the manuscript's.
 backend/app/training/runs/**/s11_shap_figures/palettes/
 
-# Previews of the figures of steps 16, 17 and 19 to 21; the PDF beside each one is tracked.
-backend/app/training/runs/**/s16_taxonomy_figure/*.png
-backend/app/training/runs/**/s17_workflow_figure/*.png
+# Previews of the figures of steps 16, 17, 19 to 22; the PDF beside each one is tracked.
+backend/app/training/runs/**/s16_taxonomy_figure/**/*.png
+backend/app/training/runs/**/s17_workflow_figure/**/*.png
+backend/app/training/runs/**/s22_methodology_figure/**/*.png
 backend/app/training/runs/**/s19_external_validation_figure/**/*.png
 backend/app/training/runs/**/s20_seen_unseen_figure/**/*.png
 backend/app/training/runs/**/s21_rfam_error_figure/**/*.png

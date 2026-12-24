@@ -1,9 +1,9 @@
 {
   "figure": "fig_workflow.pdf",
   "format": "pdf",
-  "created": "2026-12-24T14:09:29+00:00",
+  "created": "2026-12-24T16:40:12+00:00",
   "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s17_workflow_figure.py",
-  "git_commit": "38fca5cef9a212900c5da692248101cf5e3bfe10",
+  "git_commit": "5197090cf005d1f833734682ce88d661ca577e84",
   "inputs": [
     {
       "path": "app/training/datasets/clustering/assemblies_retrieved.txt",
