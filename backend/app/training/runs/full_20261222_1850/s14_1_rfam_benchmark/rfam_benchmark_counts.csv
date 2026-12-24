@@ -1,6 +1,0 @@
-rna_class,regions,families,sequences_after_cdhit,families_after_cdhit,excluded_similar_to_training,retained,excluded_share
-Antisense,12312,43,1388,43,194,1194,0.139769
-CRISPR,49228,38,132,37,2,130,0.015152
-Cis-regulatory,142729,218,51278,218,2753,48525,0.053688
-sRNA,56523,529,12468,528,1242,11226,0.099615
-TOTAL,260792,828,65266,826,4191,61075,0.064214
