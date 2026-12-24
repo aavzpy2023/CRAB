@@ -50,3 +50,29 @@ def test_the_figure_its_record_and_its_numbers_are_written_in_the_run(run):
     assert {path.name for path in (run / "s20_seen_unseen_figure").iterdir()} == {
         "fig_seen_unseen_f1.pdf", "fig_seen_unseen_f1.png", "fig_seen_unseen_f1.prov.json",
         "seen_unseen_f1.csv"}
+
+
+def test_the_same_table_redraws_the_same_bytes(run):
+    """Audit r3 R3: the creation timestamp was the only thing that differed between two draws."""
+    first = run / "a"
+    second = run / "b"
+    for out in (first, second):
+        assert main(["--run", str(run), "--out", str(out)]) == 0
+    for name in ("fig_seen_unseen_f1.pdf", "fig_seen_unseen_f1.png", "seen_unseen_f1.csv"):
+        assert (first / name).read_bytes() == (second / name).read_bytes(), name
+
+
+def test_the_record_identifies_the_code_that_drew_the_figure(run):
+    """Audit r3 R3: a figure is drawn before its script is committed, so a bare HEAD names the
+    commit before it. The script's own digest is what pins the code."""
+    import hashlib
+    import json
+    from pathlib import Path
+
+    assert main(["--run", str(run)]) == 0
+    record = json.loads((run / "s20_seen_unseen_figure" / "fig_seen_unseen_f1.prov.json").read_text())
+    script = Path(record["script"])
+    assert script.is_file()
+    assert record["script_sha256"] == hashlib.sha256(script.read_bytes()).hexdigest()
+    if record["git_commit"]:
+        assert record["git_commit"].endswith("-dirty") or len(record["git_commit"]) == 40

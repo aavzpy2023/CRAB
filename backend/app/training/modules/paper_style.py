@@ -187,12 +187,23 @@ def _sha256(path: Path) -> str:
 
 
 def _git_commit(start: Path) -> str | None:
+    """HEAD, with ``-dirty`` when the tree is not clean.
+
+    A figure is usually drawn before the code that draws it is committed, so a bare HEAD names the
+    commit BEFORE the script that produced the figure: checking it out gives a different figure. The
+    suffix says the record cannot be trusted to a commit; ``script_sha256`` is what pins the code.
+    """
     try:
         out = subprocess.run(["git", "-C", str(start), "rev-parse", "HEAD"],
                              capture_output=True, text=True, timeout=10)
+        head = out.stdout.strip()
+        if not head:
+            return None
+        status = subprocess.run(["git", "-C", str(start), "status", "--porcelain"],
+                                capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
-    return out.stdout.strip() or None
+    return f"{head}-dirty" if status.stdout.strip() else head
 
 
 def provenance(path: Path, data: list[str | Path], rows: str | None, seed: int | None,
@@ -214,6 +225,9 @@ def provenance(path: Path, data: list[str | Path], rows: str | None, seed: int |
         "format": path.suffix.lstrip(".").lower(),
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "script": str(script) if script else None,
+        # The commit can only name the code when the figure was drawn from a committed tree, which is
+        # rarely the case; the digest of the script itself always can.
+        "script_sha256": _sha256(script) if script and script.is_file() else None,
         "git_commit": _git_commit(script.parent if script else Path.cwd()),
         "inputs": inputs,
         "rows": rows,
@@ -232,11 +246,20 @@ def save(fig, path: str | Path, *, data: list[str | Path] | None = None,
     data: every file the figure was drawn from, so the record can be verified.
     rows: how the rows and columns were selected, in words.
     also: extra formats to emit beside the main one, e.g. ['png'] for a preprint.
+
+    The creation timestamp is left out of the file. Both backends stamp it by default, which was the
+    only thing that differed when a figure was redrawn from the same table by the same code: without
+    it, redrawing a figure reproduces it byte for byte and a digest is enough to check one.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix.lower() in {".jpg", ".jpeg"}:
         raise ValueError("JPEG is for photographs, not plots: save PDF, or PNG if a raster is required")
+    metadata = dict(savefig_kw.get("metadata") or {})  # copied: the caller's dict is not ours to edit
+    for ext in (path.suffix.lstrip("."), *(e.lstrip(".") for e in also or [])):
+        # The two backends spell the same field differently, and each ignores the other's key.
+        metadata.setdefault("CreationDate" if ext.lower() == "pdf" else "Creation Time", None)
+    savefig_kw["metadata"] = metadata
     fig.savefig(path, **savefig_kw)
     for ext in also or []:
         fig.savefig(path.with_suffix("." + ext.lstrip(".")), **savefig_kw)
