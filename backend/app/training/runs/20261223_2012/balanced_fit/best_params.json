@@ -1,0 +1,19 @@
+{
+  "xgboost": {
+    "colsample_bytree": 0.8,
+    "learning_rate": 0.3,
+    "max_depth": 6,
+    "n_estimators": 300,
+    "subsample": 1.0
+  },
+  "random_forest": {
+    "max_depth": null,
+    "max_features": 0.3,
+    "min_samples_leaf": 1,
+    "n_estimators": 500
+  },
+  "svm": {
+    "svc__C": 1,
+    "svc__gamma": "scale"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "threshold": 0.6099999999999999,
+  "positive_class": "ncRNA",
+  "score": "P(ncRNA), raw model output",
+  "features": "64 codon relative frequencies, AAA..TTT",
+  "model": "random_forest",
+  "seed": 2027,
+  "source": "app/training run balanced_fit; cutoff maximises F1 on out-of-fold train predictions"
+}

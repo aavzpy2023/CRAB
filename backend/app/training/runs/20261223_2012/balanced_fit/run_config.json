@@ -1,0 +1,123 @@
+{
+  "seed": 2027,
+  "n_jobs": 46,
+  "test_size": 0.2,
+  "cv": 5,
+  "scoring": "f1",
+  "n_iter": null,
+  "min_f1": 0.95,
+  "min_species_n": 10,
+  "species_summary": {
+    "groups": 854,
+    "min_n": 10,
+    "eligible_groups": 661,
+    "single_class_groups": 9,
+    "sequences_per_group": {
+      "min": 1,
+      "median": 57.0,
+      "max": 1663
+    },
+    "largest_group_share": 0.027558663661673075
+  },
+  "cv_fold_class_counts": [
+    {
+      "fold": 0,
+      "n_coding": 4822,
+      "n_ncRNA": 4828
+    },
+    {
+      "fold": 1,
+      "n_coding": 4819,
+      "n_ncRNA": 4823
+    },
+    {
+      "fold": 2,
+      "n_coding": 4819,
+      "n_ncRNA": 4824
+    },
+    {
+      "fold": 3,
+      "n_coding": 4829,
+      "n_ncRNA": 4821
+    },
+    {
+      "fold": 4,
+      "n_coding": 4844,
+      "n_ncRNA": 4847
+    }
+  ],
+  "stratify": true,
+  "class_balance": "none",
+  "pos_weight": 0.9996,
+  "parse_stats": {
+    "ncRNA": {
+      "kept": 30196,
+      "skipped_invalid": 0,
+      "skipped_short": 0,
+      "skipped_excluded": 24,
+      "offending_chars": {}
+    },
+    "coding_protein": {
+      "kept": 30172,
+      "skipped_invalid": 0,
+      "skipped_short": 0,
+      "skipped_excluded": 0,
+      "offending_chars": {}
+    }
+  },
+  "provenance": {
+    "excluded_assemblies": {
+      "file": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/excluded_assemblies.txt",
+      "sha256": "c21b17ef4646ae946eebb79afba7225c7b47cf705fc6a5523301b0b55e858789",
+      "labels": [
+        "Bacillus_subtilis_best7613"
+      ]
+    },
+    "fasta_sha256": {
+      "coding_protein": "5dcbbb6a83689d4d602c0978ca27b6f7b1a9dd5e55dcade7b48f84a1ac693286",
+      "ncRNA": "5b17ea8136efbcc210e76a9320112c70dc6749a6401c2b4da43b9b1194e1be05"
+    },
+    "source_paths": {
+      "coding_protein": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/cRNA_sample_seed2027.fasta",
+      "ncRNA": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/ncRNA.fasta"
+    }
+  },
+  "grouped_split": true,
+  "n_train": 48276,
+  "n_test": 12068,
+  "train_class_counts": {
+    "0": 24133,
+    "1": 24143
+  },
+  "test_class_counts": {
+    "0": 6039,
+    "1": 6029
+  },
+  "versions": {
+    "python": "3.11.18",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.2.0",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2"
+  },
+  "stage": "fit",
+  "fingerprint": {
+    "data_sha256": "78b41010046207a9ce7ae3aba97fab1a34f85b9a0571695dc2ef112b90852b30",
+    "train_idx_sha256": "81b5bd0660ff7ecd2db6a9e90d632662e2e9bd630d4002331c9d7cca99f77333"
+  },
+  "tuned_from": "app/training/runs/20261223_2012/balanced_tune",
+  "cli_args": {
+    "table": "app/training/datasets/table_balanced_seed2027.csv",
+    "coding_protein": "app/training/datasets/cRNA_sample_seed2027.fasta",
+    "ncRNA": "app/training/datasets/ncRNA.fasta",
+    "neg_ratio": null,
+    "sample_seed": null,
+    "exclude_file": "app/training/datasets/excluded_assemblies.txt",
+    "seed": 2027,
+    "test_size": 0.2,
+    "cv": 5,
+    "scoring": "f1",
+    "stratify": true,
+    "class_balance": "none"
+  }
+}

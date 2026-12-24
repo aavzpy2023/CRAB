@@ -1,0 +1,37 @@
+{
+  "figure": "fig_shap_importance.pdf",
+  "format": "pdf",
+  "created": "2026-12-24T02:23:44+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s11_shap_figures.py",
+  "git_commit": "c6bfc34ca4f5a625f986f4dd11c288c4baafa9df",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261223_2012/full/s10/shap_values.npz",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/s10/shap_values.npz",
+      "sha256": "a130286b40eed7335b4ab52b22b23ea4bd5566447f69f42a1b08a07da738af20",
+      "bytes": 814318234
+    },
+    {
+      "path": "app/training/runs/20261223_2012/full/s10/shap_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261223_2012/full/s10/shap_config.json",
+      "sha256": "eaae01e9f3c93be0934c855ed541b6ebc7a9b171c391f0258f8f59850a0d4249",
+      "bytes": 563
+    }
+  ],
+  "rows": "3,424,961 sequences, 20 of 64 features",
+  "seed": null,
+  "size": {
+    "width_mm": 70.2,
+    "height_mm": 108.0,
+    "venue": "default",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  },
+  "extra": {
+    "palette": "viridis",
+    "unit": "log-odds"
+  }
+}

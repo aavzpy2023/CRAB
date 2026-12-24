@@ -1,0 +1,9 @@
+{
+  "threshold": -0.03637246612332291,
+  "positive_class": "ncRNA",
+  "score": "P(ncRNA), raw model output",
+  "features": "64 codon relative frequencies, AAA..TTT",
+  "model": "svm",
+  "seed": 2027,
+  "source": "app/training run balanced_fit; cutoff maximises F1 on out-of-fold train predictions"
+}

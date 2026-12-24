@@ -1,0 +1,22 @@
+{
+  "external_sequences": 143558,
+  "tools": {
+    "CPAT": {
+      "coding": "app/training/runs/20261223_2012/full/s12/tools/cpat_train_coding.fa",
+      "noncoding": "app/training/runs/20261223_2012/full/s12/tools/cpat_train_noncoding.fa",
+      "sequences": 60344,
+      "cutoff": 0.411,
+      "cutoff_from": {
+        "folds": 10,
+        "seed": 2027,
+        "grouped_by": "species",
+        "out_of_fold": "app/training/runs/20261223_2012/full/s12/tools/cpat_out_of_fold.csv",
+        "rule": "sensitivity == specificity on out-of-fold coding probabilities"
+      }
+    },
+    "CPC2": {
+      "model": "as distributed, pre-built",
+      "home": "/home/andrey/crab-tools/CPC2_standalone-1.0.1"
+    }
+  }
+}

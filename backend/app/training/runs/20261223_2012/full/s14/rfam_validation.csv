@@ -1,0 +1,15 @@
+sequence_set,grouping,group,n,predicted_ncRNA,predicted_coding,sensitivity
+benchmark,all,all,65257,59193,6064,0.907075
+benchmark,rna_class,Antisense,1388,1117,271,0.804755
+benchmark,rna_class,CRISPR,132,129,3,0.977273
+benchmark,rna_class,Cis-regulatory,51274,46408,4866,0.905098
+benchmark,rna_class,sRNA,12463,11539,924,0.925861
+benchmark,family_in_training,detected_in_training,61434,55688,5746,0.906469
+benchmark,family_in_training,not_detected_in_training,3823,3505,318,0.916819
+without_training_similarity,all,all,61067,55318,5749,0.905858
+without_training_similarity,rna_class,Antisense,1194,942,252,0.788945
+without_training_similarity,rna_class,CRISPR,130,127,3,0.976923
+without_training_similarity,rna_class,Cis-regulatory,48522,43884,4638,0.904414
+without_training_similarity,rna_class,sRNA,11221,10365,856,0.923714
+without_training_similarity,family_in_training,detected_in_training,57246,51815,5431,0.905129
+without_training_similarity,family_in_training,not_detected_in_training,3821,3503,318,0.916776

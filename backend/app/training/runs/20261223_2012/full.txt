@@ -1,0 +1,10 @@
+
+$ python -m app.training.modules.cli compare --coding_protein app/training/datasets/cRNA_full.fasta --ncRNA app/training/datasets/ncRNA.fasta --table app/training/datasets/table_full.csv --models xgboost --class-balance auto --out app/training/runs/20261223_2012/full --test-size 0.2 --cv 5 --min-f1 0.95 --min-species-n 10 --seed 2027 --n-jobs 46 --exclude-file app/training/datasets/excluded_assemblies.txt
+excluded from training: Bacillus_subtilis_best7613
+table loaded: {'rows': 4281232, 'rows_with_group': 4281232, 'groups': 860, 'groups_in_both_classes': 849}
+ncRNA: 24 records dropped by --exclude-file
+coding_protein: kept 4254371, EXCLUDED 7 with characters outside ACGTUN {'K': 5, 'S': 1, 'W': 2, 'Y': 1, 'R': 2} and 0 shorter than 3 nt
+coding_protein: 3311 records dropped by --exclude-file
+species: {'groups': 860, 'min_n': 10, 'eligible_groups': 691, 'single_class_groups': 11, 'sequences_per_group': {'min': 1, 'median': 3835.5, 'max': 153621}, 'largest_group_share': 0.035882428235610685}
+  model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall     f1  specificity    mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
+xgboost 0.9586     0.4889            0.0008                0.5    0.9994     0.9766  0.9413 0.9586       0.9998 0.9585   0.9996  0.9839             0.9769          0.9406      0.9584            0.4825         0.9894     0.6487          False
