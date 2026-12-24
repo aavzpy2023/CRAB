@@ -1,0 +1,76 @@
+"""Step 15: an inventory that guesses is worse than none.
+
+The point of the file is to tell a reader where an artefact is, that it is the right one, and
+whether to expect it in the Zenodo record. So the tests pin the three ways it could lie: calling an
+absent file present, hashing a folder in a way that misses a change inside it, and carrying a
+declaration whose own fields are wrong.
+"""
+from app.training.s15_artifact_inventory import (ARTIFACTS, ORDER, Artifact, declaration_errors,
+                                                 digest_folder, measure, summary_lines)
+
+
+def test_an_absent_artifact_is_recorded_as_absent_and_not_skipped():
+    """Each machine fills in its own view, so a row must survive the file not being there."""
+    row = measure(Artifact("app/training/datasets/nothing_here.fasta", "file", "zenodo", "s03", "s04"))
+    assert row["present"] == "no"
+    assert row["sha256"] == ""
+    assert row["bytes"] == ""  # not zero: zero bytes is a real size a real file can have
+
+
+def test_a_folder_digest_changes_when_a_file_inside_it_changes(tmp_path):
+    (tmp_path / "a.txt").write_text("one")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b.txt").write_text("two")
+    files, total, before = digest_folder(tmp_path)
+    assert (files, total) == (2, 6)
+    (tmp_path / "sub" / "b.txt").write_text("owt")  # same length, different content
+    _, total_after, after = digest_folder(tmp_path)
+    assert total_after == total
+    assert after != before  # a size-only inventory would have called these the same folder
+
+
+def test_a_folder_digest_changes_when_a_file_is_renamed(tmp_path):
+    (tmp_path / "a.txt").write_text("one")
+    _, _, before = digest_folder(tmp_path)
+    (tmp_path / "a.txt").rename(tmp_path / "b.txt")
+    _, _, after = digest_folder(tmp_path)
+    assert after != before  # the digest covers the names, not only the bytes
+
+
+def test_no_hash_still_counts_the_folder(tmp_path):
+    (tmp_path / "a.txt").write_text("one")
+    assert digest_folder(tmp_path, with_hash=False) == (1, 3, "")
+
+
+def test_the_declaration_is_checked_for_faults_no_measurement_would_show():
+    errors = declaration_errors((
+        Artifact("x", "file", "zenodo", "s01", "s02"),
+        Artifact("x", "file", "zenodo", "s01", "s02"),
+        Artifact("y", "tree", "zenodo", "s01", "s02"),
+        Artifact("z", "file", "someday", "s01", "s02"),
+    ))
+    assert any("declared twice" in e for e in errors)
+    assert any("kind must be" in e for e in errors)
+    assert any("disposition must be" in e for e in errors)
+
+
+def test_a_declared_file_that_is_really_a_folder_is_a_declaration_error(tmp_path):
+    (tmp_path / "folder").mkdir()
+    errors = declaration_errors((Artifact(str(tmp_path / "folder"), "file", "repo", "s01", "s02"),))
+    assert any("found a folder" in e for e in errors)
+
+
+def test_the_shipped_declaration_is_itself_valid():
+    assert declaration_errors(ARTIFACTS) == []
+    assert {a.disposition for a in ARTIFACTS} <= set(ORDER)
+
+
+def test_an_artifact_missing_with_no_host_is_called_out_and_one_with_a_host_is_not():
+    """Absent here is normal for a file that lives on another machine, and a fault otherwise."""
+    rows = [measure(Artifact("app/training/datasets/gone.fasta", "file", "zenodo", "s03", "s04")),
+            measure(Artifact("app/training/datasets/elsewhere.fasta", "file", "zenodo", "s03", "s04",
+                             host="fd-andrey:~/CRAB/backend"))]
+    text = "\n".join(summary_lines(rows))
+    assert "ABSENT HERE AND NOT DECLARED AS LIVING ELSEWHERE" in text
+    assert "gone.fasta" in text.split("ABSENT HERE")[1]
+    assert "elsewhere.fasta" not in text.split("ABSENT HERE")[1]

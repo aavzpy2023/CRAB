@@ -58,6 +58,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("13", "score Homo sapiens with CRAB, CPAT and CPC2", "s13_transfer_human"),
     ("14", "score the Rfam validation set with CRAB", "s14_validate_rfam"),
     ("14.1", "count the Rfam validation set per RNA category", "s14_1_rfam_benchmark"),
+    ("15", "inventory the artefacts behind the paper's numbers", "s15_artifact_inventory"),
     ("0", "run steps 2 to 6 in order", "s00_run_all"),
 ]
 
