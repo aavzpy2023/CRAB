@@ -216,7 +216,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-_scripts/
+# Personal tooling (project exports, account sync, db dumps) stays out, but the builder of a
+# published asset is project code: frontend/public/samples.zip cannot be rebuilt without it, and
+# test_build_samples_zip.py cannot run on a machine that lacks it.
+_scripts/*
+!_scripts/dev/
+_scripts/dev/*
+!_scripts/dev/build_samples_zip.py
 
 .python-version
 

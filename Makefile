@@ -32,8 +32,11 @@ logs-prod:
 	docker compose -f docker-compose.prod.yml logs -f
 
 
+# From backend/ on purpose: the training tests resolve run paths against the working
+# directory, and a bare pytest at the root both fails 22 of them and aborts collection
+# on the local-only audit folders.
 audit:
-	pytest
+	cd backend && pytest
 
 
 audit-frontend:

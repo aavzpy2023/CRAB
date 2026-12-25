@@ -214,15 +214,16 @@ export default function Download() {
         </div>
         </div>
         <p style={styles.cardBody}>
-        Want to test the web platform immediately? Download these small standard <code>.fasta</code> datasets containing mixed coding and non-coding RNA sequences.
+        Want to test the web platform immediately? Download these <code>.fasta</code> datasets. The held-out set is the one worth running: its species were kept out of training entirely, and its labels let you check every prediction.
         </p>
 
         <ul style={{ color: '#94a3b8', fontSize: '13px', lineHeight: '1.8', marginBottom: '20px', paddingLeft: '20px' }}>
-        <li><strong>coding.fasta</strong> (2 sequences)</li>
-        <li><strong>non_coding.fasta</strong> (2 sequences)</li>
+        <li><strong>bacteria_heldout.fasta</strong> (120 sequences, species unseen in training)</li>
+        <li><strong>bacteria_heldout_truth.csv</strong> (the true class of each)</li>
+        <li><strong>coding.fasta</strong> / <strong>noncoding.fasta</strong> (2 sequences each, to see the format)</li>
         </ul>
 
-        {/* Botón visual que los usuarios pueden usar para descargar los archivos de prueba en el futuro */}
+        {/* Serves frontend/public/samples.zip, built by _scripts/dev/build_samples_zip.py */}
         <a
         href={DOWNLOAD_ASSETS.samples}
         download="samples.zip"
