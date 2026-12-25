@@ -98,7 +98,7 @@ def main(argv=None) -> int:
 
     exclude = frozenset(read_exclusions(EXCLUSIONS_FILE))
     draw(args.coding, args.ncrna, args.seed, args.neg_ratio, out, exclude)
-    print("\n   next: python -m app.training.s04_tune")
+    print("\n   next: python -m app.training.s04_tune_hyperparameters")
     return 0
 
 

@@ -64,8 +64,8 @@ Every step also runs on its own, in this order. The numbers are the flow: `s03_1
 | 2 | `python -m app.training.s02_exclude_overlap --check` | declare the assemblies that must not train, and count what that removes |
 | 3 | `python -m app.training.s03_sample_balanced` | draw the 1:1 coding sample with the declared seed |
 | 3.1 | `python -m app.training.s03_1_estimate_runtime` | estimate how long training will take (rough) |
-| 4 | `python -m app.training.s04_tune` | search the hyper-parameters |
-| 5 | `python -m app.training.s05_fit_compare` | fit the three models and compare them |
+| 4 | `python -m app.training.s04_tune_hyperparameters` | search the hyper-parameters |
+| 5 | `python -m app.training.s05_fit_threshold_compare` | fit the three models with the parameters of step 4, set each one's decision cutoff from out-of-fold predictions of the training split, and only then measure them once on the test split |
 | 5.1 | `python -m app.training.s05_1_select_winner` | name the winner, by training CV F1 |
 | 6 | `python -m app.training.s06_train_full` | train the winner on the whole dataset (long) |
 | 7 | `python -m app.training.s07_validate_external --run RUN_DIR` | score the external set, species by species: accuracy, precision, recall, F1, MCC, AUC and the TP/FN/TN/FP behind them, at the natural prevalence. The model is the one `results.csv` names by training CV F1, and the cutoff is the one its sidecar declares; a run whose fitted estimators have been cleaned away is scored through its `*_booster.pkl`, which carries the same cutoff. Steps 13 and 14 choose theirs the same way |

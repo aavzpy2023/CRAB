@@ -13,7 +13,7 @@ each time, so after one pass through the menu you know how to run any piece of i
     s02  declare what is excluded from training (and check what that removes)
     s03  draw the balanced coding sample        (s03_1 estimates the run time)
     s04  search the hyper-parameters
-    s05  fit the three models and compare them  (s05_1 names the winner)
+    s05  fit them, set their cutoffs, compare them  (s05_1 names the winner)
     s06  train the winner on the whole dataset
     s07  score the external validation set with a trained model
     s08  build a test FASTA from the species a run never trained on
@@ -52,8 +52,8 @@ MENU: List[Tuple[str, str, str]] = [
     ("2", "declare what is excluded from training", "s02_exclude_overlap"),
     ("3", "draw the balanced coding sample", "s03_sample_balanced"),
     ("3.1", "estimate how long training will take", "s03_1_estimate_runtime"),
-    ("4", "search the hyper-parameters", "s04_tune"),
-    ("5", "fit the three models and compare them", "s05_fit_compare"),
+    ("4", "search the hyper-parameters", "s04_tune_hyperparameters"),
+    ("5", "fit the models, set their cutoffs and compare them", "s05_fit_threshold_compare"),
     ("5.1", "name the winning algorithm", "s05_1_select_winner"),
     ("6", "train the winner on the whole dataset (long)", "s06_train_full"),
     ("7", "score the external validation set", "s07_validate_external"),
@@ -80,9 +80,9 @@ MENU: List[Tuple[str, str, str]] = [
 def ask_arguments(module: str) -> List[str]:
     """Ask only what that step genuinely needs; everything else keeps its declared default."""
     argv: List[str] = []
-    if module in ("s04_tune", "s06_train_full", "s05_fit_compare", "s00_run_all"):
+    if module in ("s04_tune_hyperparameters", "s06_train_full", "s05_fit_threshold_compare", "s00_run_all"):
         argv += ["--n-jobs", ask("Threads to use", str(default_jobs()))]
-    if module in ("s04_tune", "s06_train_full", "s03_sample_balanced", "s00_run_all"):
+    if module in ("s04_tune_hyperparameters", "s06_train_full", "s03_sample_balanced", "s00_run_all"):
         argv += ["--seed", ask("Seed (the paper's is the default; changing it changes the data)",
                                str(DEFAULT_SEED))]
     if module == "s01_audit_external_set":

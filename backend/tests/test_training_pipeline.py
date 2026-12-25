@@ -423,7 +423,7 @@ def test_every_entry_point_declares_the_same_seed():
     for func in (pipeline.compare_models, sample_fasta_records, train_test_indices, get_model_specs, tune):
         assert inspect.signature(func).parameters["seed"].default == DEFAULT_SEED, func.__name__
 
-    for module in ("s00_run_all", "s03_sample_balanced", "s03_1_estimate_runtime", "s04_tune",
+    for module in ("s00_run_all", "s03_sample_balanced", "s03_1_estimate_runtime", "s04_tune_hyperparameters",
                    "s06_train_full"):
         step = importlib.import_module(f"app.training.{module}")
         # Each step builds its parser inside main(), so --help is how its defaults are exercised;

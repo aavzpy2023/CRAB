@@ -13,8 +13,8 @@ once and the fit can be repeated without searching again.
 
 Run it from ``backend/``::
 
-    python -m app.training.s04_tune
-    python -m app.training.s04_tune --models xgboost random_forest svm --n-jobs 8
+    python -m app.training.s04_tune_hyperparameters
+    python -m app.training.s04_tune_hyperparameters --models xgboost random_forest svm --n-jobs 8
 """
 import argparse
 from pathlib import Path
@@ -33,7 +33,7 @@ except ModuleNotFoundError as exc:  # most likely launched as a file instead of 
         raise
     raise SystemExit(
         "Run this as a module from backend/, not as a file:\n"
-        "    python -m app.training.s04_tune\n"
+        "    python -m app.training.s04_tune_hyperparameters\n"
         "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
         "the app package cannot be found. To be asked instead: python -m app.training.run"
     ) from exc
@@ -91,7 +91,7 @@ def main(argv=None) -> int:
 
     code = run_cli(argv_cli, log=Path(f"{out}.txt"), title=f"search, {jobs} threads, log {out}.txt")
     if code == 0:
-        print(f"\n   next: python -m app.training.s05_fit_compare --from {out}")
+        print(f"\n   next: python -m app.training.s05_fit_threshold_compare --from {out}")
     return code
 
 

@@ -1,4 +1,4 @@
-"""Step 5 — fit the three models with the parameters found in step 4 and compare them.
+"""Step 5 — fit the three models from step 4, set each one's cutoff, and compare them.
 
 This is where phase 1 produces its answer. Each model is fitted on the training split with its best
 parameters, its decision cutoff is taken from out-of-fold predictions on that same training split,
@@ -13,8 +13,8 @@ and the per-species tables. Step 5.1 reads ``results.csv`` to name the winner.
 
 Run it from ``backend/``::
 
-    python -m app.training.s05_fit_compare --from app/training/runs/<date>_<time>/balanced_tune
-    python -m app.training.s05_fit_compare            # takes the newest finished search
+    python -m app.training.s05_fit_threshold_compare --from app/training/runs/<date>_<time>/balanced_tune
+    python -m app.training.s05_fit_threshold_compare            # takes the newest finished search
 """
 import argparse
 from pathlib import Path
@@ -29,7 +29,7 @@ except ModuleNotFoundError as exc:  # most likely launched as a file instead of 
         raise
     raise SystemExit(
         "Run this as a module from backend/, not as a file:\n"
-        "    python -m app.training.s05_fit_compare\n"
+        "    python -m app.training.s05_fit_threshold_compare\n"
         "Running the file itself puts app/training/ on the import path instead of backend/, so\n"
         "the app package cannot be found. To be asked instead: python -m app.training.run"
     ) from exc
@@ -42,7 +42,7 @@ def newest_search() -> Path:
     searches = finished_runs("*tune*")
     if not searches:
         raise SystemExit("No finished search in runs/: run step 4 first "
-                         "(python -m app.training.s04_tune)")
+                         "(python -m app.training.s04_tune_hyperparameters)")
     print("   finished searches, newest first:")
     for path in searches[:5]:
         print(f"     {path}")
@@ -61,7 +61,7 @@ def main(argv=None) -> int:
 
     require_backend_cwd()
     check_packages()
-    banner(STEP, "fit and compare the models from the search")
+    banner(STEP, "fit the models from the search, set their cutoffs and compare them")
 
     source = args.source or newest_search()
     if not (source / "run_config.json").is_file():

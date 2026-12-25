@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 from app.training import s00_run_all as s00
-from app.training import s04_tune as s04
-from app.training import s05_fit_compare as s05
+from app.training import s04_tune_hyperparameters as s04
+from app.training import s05_fit_threshold_compare as s05
 from app.training import s06_train_full as s06
 from app.training.modules.steps import RUNS, finished_runs, launch_dir, step_dir
 
@@ -92,7 +92,7 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
     named = {module: argv[argv.index("--run") + 1] for module, argv in runs.items() if "--run" in argv}
     for module in s00.READ_FULL:
         assert named.pop(module) == str(launch / "full")  # it reads a phase, not the launch
-    assert set(named) == {"s04_tune", "s05_fit_compare", "s06_train_full", "s17_workflow_figure",
+    assert set(named) == {"s04_tune_hyperparameters", "s05_fit_threshold_compare", "s06_train_full", "s17_workflow_figure",
                           "s22_methodology_figure", "s15_artifact_inventory"}
     assert set(named.values()) == {str(launch)}
 
@@ -142,7 +142,7 @@ def test_a_chain_without_the_whole_coding_fasta_stops_before_the_search(backend,
     monkeypatch.setattr("importlib.import_module", lambda name: pytest.fail(f"started {name}"))
     with pytest.raises(SystemExit, match="Nothing started.*step 6"):
         s00.main(["--yes", "--until", "6"])
-    assert s00.unmet_needs(["s04_tune", "s05_fit_compare"], {}) == []
+    assert s00.unmet_needs(["s04_tune_hyperparameters", "s05_fit_threshold_compare"], {}) == []
 
 
 def test_the_chain_checks_exactly_the_rfam_files_the_steps_read(backend):

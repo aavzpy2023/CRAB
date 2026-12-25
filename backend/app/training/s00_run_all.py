@@ -4,8 +4,8 @@ This is the one command that reproduces the experiment end to end:
 
     2. declare what is excluded from training   (s02_exclude_overlap)
     3. draw the balanced coding sample           (s03_sample_balanced)
-    4. search the hyper-parameters               (s04_tune)
-    5. fit the three models and compare them     (s05_fit_compare)
+    4. search the hyper-parameters               (s04_tune_hyperparameters)
+    5. fit them, set their cutoffs, compare them (s05_fit_threshold_compare)
     6. train the winner on the whole dataset     (s06_train_full)
    16. draw the taxonomy figure of that run      (s16_taxonomy_figure)
    17. draw the workflow figure of that run      (s17_workflow_figure)
@@ -83,8 +83,8 @@ STEP = "s00"
 CHAIN = (
     ("2", "declare the exclusions", "s02_exclude_overlap"),
     ("3", "draw the balanced sample", "s03_sample_balanced"),
-    ("4", "search the hyper-parameters", "s04_tune"),
-    ("5", "fit and compare the models", "s05_fit_compare"),
+    ("4", "search the hyper-parameters", "s04_tune_hyperparameters"),
+    ("5", "fit the models, set their cutoffs and compare them", "s05_fit_threshold_compare"),
     ("6", "train the winner on everything", "s06_train_full"),
     ("16", "draw the taxonomy figure", "s16_taxonomy_figure"),
     ("17", "draw the workflow figure", "s17_workflow_figure"),
@@ -160,11 +160,11 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[d
     Every training phase is told the same launch folder, so one chain leaves one dated folder
     holding ``balanced_tune/``, ``balanced_fit/`` and ``full/`` instead of three stamped siblings.
     """
-    if module in ("s04_tune", "s06_train_full"):
+    if module in ("s04_tune_hyperparameters", "s06_train_full"):
         return ["--seed", str(seed), "--n-jobs", str(jobs), "--run", str(launch)]
     if module == "s03_sample_balanced":
         return ["--seed", str(seed)]
-    if module == "s05_fit_compare":
+    if module == "s05_fit_threshold_compare":
         return ["--n-jobs", str(jobs), "--run", str(launch)]
     if module in READ_FULL:
         argv = ["--run", str(launch / "full")]
