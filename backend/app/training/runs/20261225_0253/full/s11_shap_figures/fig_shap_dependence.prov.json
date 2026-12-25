@@ -1,0 +1,43 @@
+{
+  "figure": "fig_shap_dependence.pdf",
+  "format": "pdf",
+  "created": "2026-12-25T10:11:55+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s11_shap_figures.py",
+  "script_sha256": "c019573aa97305f98234b36d438c519ee40762a30017e79af5eb5856868f418c",
+  "git_commit": "7faca01af55a1ab7c26b5809db6ecdbe958096d7",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261225_0253/full/s10_shap/shap_values.npz",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/s10_shap/shap_values.npz",
+      "sha256": "a130286b40eed7335b4ab52b22b23ea4bd5566447f69f42a1b08a07da738af20",
+      "bytes": 814318234
+    },
+    {
+      "path": "app/training/runs/20261225_0253/full/s10_shap/shap_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/s10_shap/shap_config.json",
+      "sha256": "11ce8913e8265275d747073f3c52350960270089885fd40dd86c074a123453e8",
+      "bytes": 563
+    }
+  ],
+  "rows": "3,424,961 sequences; panels TAA, TGA, TAG",
+  "seed": null,
+  "size": {
+    "width_mm": 180.0,
+    "height_mm": 70.0,
+    "venue": "default",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  },
+  "extra": {
+    "interaction_partners": {
+      "TAA": "TAG",
+      "TGA": "ATG",
+      "TAG": "GCC"
+    },
+    "palette": "viridis",
+    "unit": "log-odds"
+  }
+}

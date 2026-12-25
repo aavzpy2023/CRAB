@@ -1,0 +1,35 @@
+Run 20261225_0253
+CRAB artefact inventory, as seen from this machine on 2026-12-25 20:47
+
+zenodo: 6 declared, 6 present here, 4,460.2 MB
+    app/training/datasets/ncRNA.fasta
+    app/training/datasets/cRNA_full.fasta  [fd-andrey]
+    app/training/datasets/cRNA_sample_seed2027.fasta
+    app/training/datasets/ncRNA_top1
+    app/training/datasets/rfam
+    app/training/datasets/clustering
+
+repo: 7 declared, 7 present here, 3,662.8 MB
+    app/training/datasets/species_EnsemblBacteria.txt
+    app/training/datasets/archaeal_assemblies_removed.txt
+    app/training/datasets/species_taxonomy.csv
+    app/samples/bacteria_heldout.fasta
+    app/training/datasets/external_audit/full_cds_matches.txt
+    app/models/Bacteria.pkl
+    app/training/runs/20261225_0253
+
+rebuilt: 8 declared, 7 present here, 3,081.1 MB
+    app/training/datasets/table.csv
+  - app/training/datasets/bacteria_heldout_full.fasta
+    app/training/datasets/excluded_assemblies.txt
+    app/training/runs/20261225_0253/full/models/xgboost.joblib
+    app/training/runs/20261225_0253/full/s10_shap/shap_values.npz
+    app/training/runs/20261225_0253/full/s11_shap_figures/fig_shap_dependence.csv
+    app/training/runs/20261225_0253/full/s12_compare_tools_cpc2_cpat/tools
+    app/training/runs/20261225_0253/full/s13_transfer_human/human
+
+external: 3 declared, 2 present here, 634.3 MB
+    app/training/datasets/Homo_sapiens.GRCh38.ncrna.fa
+    app/training/datasets/Homo_sapiens.GRCh38.cds.all.fa
+  - fd-andrey:/media/ProRNALab/NE/NE1/xgboostbacterias/todos_ncrnas/ncRNA_top3/clustermrnas/detalles  [fd-andrey]
+

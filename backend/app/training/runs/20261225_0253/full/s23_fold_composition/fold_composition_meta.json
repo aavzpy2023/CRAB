@@ -1,0 +1,35 @@
+{
+  "step": "s23",
+  "run": "app/training/runs/20261225_0253/full",
+  "table": {
+    "file": "app/training/datasets/table_full.csv",
+    "bytes": 5083374343,
+    "sha256": "1507774ab76351b8e3580eef73122e1e6ca8073aaf6d282a54d3727c52e9ba8c"
+  },
+  "settings": {
+    "seed": 2027,
+    "cv": 5,
+    "test_size": 0.2,
+    "stratify": true
+  },
+  "scoring": "f1",
+  "models": [
+    "xgboost"
+  ],
+  "cutoffs": {
+    "xgboost": 0.48886674642562866
+  },
+  "agrees_with_cv_fold_class_counts": true,
+  "metrics_from_out_of_fold_probabilities": true,
+  "partitions": {
+    "train": {
+      "sequences": 3424961,
+      "species": 690
+    },
+    "test": {
+      "sequences": 856271,
+      "species": 170
+    },
+    "species_in_both": 0
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "threshold": 0.48886674642562866,
+  "positive_class": "ncRNA",
+  "score": "P(ncRNA), raw model output",
+  "features": "64 codon relative frequencies, AAA..TTT",
+  "model": "xgboost",
+  "seed": 2027,
+  "source": "app/training run 20261225_0253/full; cutoff maximises F1 on out-of-fold train predictions"
+}

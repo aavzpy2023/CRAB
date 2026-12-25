@@ -1,0 +1,39 @@
+CRAB dataset summary
+written 2026-12-25 10:28
+exclusions declared in app/training/datasets/excluded_assemblies.txt: Bacillus_subtilis_best7613
+
+FASTA: app/training/datasets/ncRNA.fasta
+  sequences                            30,196
+  dropped by the exclusions                24
+  remaining                            30,172
+  genome assemblies                     2,595
+  genome assemblies remaining           2,594
+  strain designations                   1,552
+  strain designations remaining         1,551
+  binomial species                        849
+  binomial species remaining              849
+
+FASTA: app/training/datasets/cRNA_full.fasta
+  sequences                         4,254,378
+  dropped by the exclusions             3,311
+  remaining                         4,251,067
+  genome assemblies                     5,049
+  genome assemblies remaining           5,048
+  strain designations                   1,901
+  strain designations remaining         1,900
+  binomial species                        860
+  binomial species remaining              860
+
+ALL FASTA TOGETHER
+  sequences                         4,284,574
+  dropped by the exclusions             3,335
+  remaining                         4,281,239
+  genome assemblies                     5,082
+  genome assemblies remaining           5,081
+  strain designations                   1,901
+  strain designations remaining         1,900
+  binomial species                        860
+  binomial species remaining              860
+  species in both                         849
+  assemblies in both                    2,562
+

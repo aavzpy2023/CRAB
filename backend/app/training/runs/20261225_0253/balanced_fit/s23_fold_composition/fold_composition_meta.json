@@ -1,0 +1,39 @@
+{
+  "step": "s23",
+  "run": "app/training/runs/20261225_0253/balanced_fit",
+  "table": {
+    "file": "app/training/datasets/table_balanced_seed2027.csv",
+    "bytes": 60525749,
+    "sha256": "3a460c0cb0b34479b1c22467d37257659b1b4b80280e46375b7024c54af3ce4c"
+  },
+  "settings": {
+    "seed": 2027,
+    "cv": 5,
+    "test_size": 0.2,
+    "stratify": true
+  },
+  "scoring": "f1",
+  "models": [
+    "random_forest",
+    "svm",
+    "xgboost"
+  ],
+  "cutoffs": {
+    "xgboost": 0.5750834345817566,
+    "random_forest": 0.6099999999999999,
+    "svm": -0.03637246612332291
+  },
+  "agrees_with_cv_fold_class_counts": true,
+  "metrics_from_out_of_fold_probabilities": true,
+  "partitions": {
+    "train": {
+      "sequences": 48276,
+      "species": 663
+    },
+    "test": {
+      "sequences": 12068,
+      "species": 191
+    },
+    "species_in_both": 0
+  }
+}

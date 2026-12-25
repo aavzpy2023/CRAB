@@ -1,0 +1,76 @@
+{
+  "figure": "fig_workflow.pdf",
+  "format": "pdf",
+  "created": "2026-12-25T07:56:46+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s17_workflow_figure.py",
+  "script_sha256": "947bb49bd94678850f4336e83bfcb2f3b7d2adaf73632d1e7d0fdefcdebc1e0d",
+  "git_commit": "7faca01af55a1ab7c26b5809db6ecdbe958096d7",
+  "inputs": [
+    {
+      "path": "app/training/datasets/clustering/assemblies_retrieved.txt",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/clustering/assemblies_retrieved.txt",
+      "sha256": "984dcb415134a1ba1397aa90ca5074313755c391db3d12e69d4e4d53fd359949",
+      "bytes": 279
+    },
+    {
+      "path": "app/training/datasets/clustering/clustering_chain_ncrna.txt",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/clustering/clustering_chain_ncrna.txt",
+      "sha256": "89aef87dcacdf242d6639519b39bc8d8265e65182bdec9192e1204545039c3c1",
+      "bytes": 1102
+    },
+    {
+      "path": "app/training/datasets/clustering/clustering_chain_coding.txt",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/clustering/clustering_chain_coding.txt",
+      "sha256": "74f4790b79c8a950f9c1b2e8d2e71e29716664f42a502934a44634f982d34cb9",
+      "bytes": 976
+    },
+    {
+      "path": "app/training/datasets/species_EnsemblBacteria.txt",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/species_EnsemblBacteria.txt",
+      "sha256": "3026ffdaecc9f5b03d7200fb8bf8f6da7dcb53ac136e48ea93724182c9f0390e",
+      "bytes": 6465180
+    },
+    {
+      "path": "app/training/runs/20261225_0253/full/run_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/run_config.json",
+      "sha256": "603bdc3c302234ef157817ef6e963a30f449e80d3f888a5df5406ebadf455aaf",
+      "bytes": 3126
+    },
+    {
+      "path": "app/training/runs/20261225_0253/full/species_counts.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/species_counts.csv",
+      "sha256": "1d66b65b6a55754380197b1ff830244fe0f11e6e3a65941b194cfd81f8dd7260",
+      "bytes": 30588
+    },
+    {
+      "path": "app/training/runs/20261225_0253/balanced_fit/run_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/balanced_fit/run_config.json",
+      "sha256": "658b7777fe32e4e9272c7cf20b845530c0bc509cf4a984dcb2d6e1069b9481fd",
+      "bytes": 3089
+    },
+    {
+      "path": "app/training/runs/20261225_0253/balanced_fit/species_counts.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/balanced_fit/species_counts.csv",
+      "sha256": "bdbb4a0079868f168c072dd3baa7654c1fac8bd61633f5bad7b5d1cae3c655ac",
+      "bytes": 28683
+    },
+    {
+      "path": "app/training/runs/20261225_0253/balanced_fit/results.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/balanced_fit/results.csv",
+      "sha256": "b075f23015f40a36ebd25fe3fa6515855acbfaf9bcaca625ae878e728ed7b46c",
+      "bytes": 1685
+    }
+  ],
+  "rows": "every count of the diagram; see load_workflow",
+  "seed": null,
+  "size": {
+    "width_mm": 165.1,
+    "height_mm": 76.0,
+    "venue": "gdocs",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  }
+}

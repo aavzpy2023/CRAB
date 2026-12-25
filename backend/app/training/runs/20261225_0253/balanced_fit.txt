@@ -1,0 +1,11 @@
+
+$ python -m app.training.modules.cli compare --from-tuning app/training/runs/20261225_0253/balanced_tune --out app/training/runs/20261225_0253/balanced_fit --n-jobs 46
+excluded from training: Bacillus_subtilis_best7613
+table loaded: {'rows': 60344, 'rows_with_group': 60344, 'groups': 854, 'groups_in_both_classes': 845}
+ncRNA: 24 records dropped by --exclude-file
+species: {'groups': 854, 'min_n': 10, 'eligible_groups': 661, 'single_class_groups': 9, 'sequences_per_group': {'min': 1, 'median': 57.0, 'max': 1663}, 'largest_group_share': 0.027558663661673075}
+        model  cv_f1  threshold  threshold_youden  default_threshold  accuracy  precision  recall     f1  specificity    mcc  roc_auc  pr_auc  precision_default  recall_default  f1_default  precision_youden  recall_youden  f1_youden  grid_extended
+      xgboost 0.9872     0.5751            0.5751                0.5    0.9898     0.9922  0.9874 0.9898       0.9922 0.9796   0.9996  0.9996             0.9907          0.9879      0.9893            0.9922         0.9874     0.9898          False
+random_forest 0.9761     0.6100            0.6100                0.5    0.9790     0.9836  0.9743 0.9789       0.9838 0.9581   0.9985  0.9985             0.9732          0.9861      0.9796            0.9836         0.9743     0.9789          False
+          svm 0.9801    -0.0364           -0.0207                0.0    0.9814     0.9794  0.9834 0.9814       0.9793 0.9627   0.9983  0.9982             0.9801          0.9821      0.9811            0.9798         0.9829     0.9814          False
+WARNING: random_forest scores F1 0.9789 at its chosen cutoff 0.61 but 0.9796 at the default 0.5. The cutoff is picked on out-of-fold TRAIN predictions, so a small gap can be chance, but a large one means the cutoff did not transfer: check it before reporting or deploying this model.

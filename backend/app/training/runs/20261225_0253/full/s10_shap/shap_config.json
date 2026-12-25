@@ -1,0 +1,34 @@
+{
+  "run": "app/training/runs/20261225_0253/full",
+  "model": "xgboost",
+  "partition": "train",
+  "n_rows": 3424961,
+  "sample": null,
+  "seed": 2027,
+  "top_features": [
+    "TAA",
+    "TGA",
+    "TAG"
+  ],
+  "interaction_partners": {
+    "TAA": "TAG",
+    "TGA": "ATG",
+    "TAG": "GCC"
+  },
+  "interaction_partner_votes": {
+    "TAA": {
+      "TAG": 10
+    },
+    "TGA": {
+      "ATG": 10
+    },
+    "TAG": {
+      "GCC": 10
+    }
+  },
+  "mean_abs_shap_top": {
+    "TAA": 2.7539758682250977,
+    "TGA": 2.2291035652160645,
+    "TAG": 1.0597573518753052
+  }
+}

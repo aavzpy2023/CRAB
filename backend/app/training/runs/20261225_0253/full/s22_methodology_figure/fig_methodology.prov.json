@@ -1,0 +1,52 @@
+{
+  "figure": "fig_methodology.pdf",
+  "format": "pdf",
+  "created": "2026-12-25T07:56:47+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s22_methodology_figure.py",
+  "script_sha256": "6a0f64fd29ecdf174abc37dc98e7683b9f862f18251d47cb7939462aaaec78cf",
+  "git_commit": "7faca01af55a1ab7c26b5809db6ecdbe958096d7",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261225_0253/full/run_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/run_config.json",
+      "sha256": "603bdc3c302234ef157817ef6e963a30f449e80d3f888a5df5406ebadf455aaf",
+      "bytes": 3126
+    },
+    {
+      "path": "app/training/runs/20261225_0253/full/results.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/results.csv",
+      "sha256": "c4caafbc26791ae74b393f1604ef011e8170a133895b3aa62c49a7632c74b00e",
+      "bytes": 872
+    },
+    {
+      "path": "app/training/runs/20261225_0253/balanced_fit/run_config.json",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/balanced_fit/run_config.json",
+      "sha256": "658b7777fe32e4e9272c7cf20b845530c0bc509cf4a984dcb2d6e1069b9481fd",
+      "bytes": 3089
+    },
+    {
+      "path": "app/training/runs/20261225_0253/balanced_fit/results.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/balanced_fit/results.csv",
+      "sha256": "b075f23015f40a36ebd25fe3fa6515855acbfaf9bcaca625ae878e728ed7b46c",
+      "bytes": 1685
+    },
+    {
+      "path": "app/training/runs/20261225_0253/full/species_counts.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/species_counts.csv",
+      "sha256": "1d66b65b6a55754380197b1ff830244fe0f11e6e3a65941b194cfd81f8dd7260",
+      "bytes": 30588
+    }
+  ],
+  "rows": "every setting of the diagram; see load_protocol",
+  "seed": null,
+  "size": {
+    "width_mm": 180.0,
+    "height_mm": 63.0,
+    "venue": "default",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  }
+}

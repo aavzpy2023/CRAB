@@ -1,0 +1,34 @@
+{
+  "figure": "fig_taxonomy.pdf",
+  "format": "pdf",
+  "created": "2026-12-25T07:56:43+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s16_taxonomy_figure.py",
+  "script_sha256": "49e6321ed6eb05911948de63563a6d889baae911d15663bd326e26c40cb112d7",
+  "git_commit": "7faca01af55a1ab7c26b5809db6ecdbe958096d7",
+  "inputs": [
+    {
+      "path": "app/training/datasets/species_taxonomy.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/species_taxonomy.csv",
+      "sha256": "ede915c8af1904d63946a512218330cda7efda2edb92371c97e1e2a5108a169f",
+      "bytes": 89182
+    },
+    {
+      "path": "app/training/runs/20261225_0253/full/species_counts.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/species_counts.csv",
+      "sha256": "1d66b65b6a55754380197b1ff830244fe0f11e6e3a65941b194cfd81f8dd7260",
+      "bytes": 30588
+    }
+  ],
+  "rows": "860 species, 30,172 ncRNA, 4,251,060 CDS",
+  "seed": null,
+  "size": {
+    "width_mm": 165.1,
+    "height_mm": 95.76,
+    "venue": "gdocs",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "figure": "fig_seen_unseen_f1.pdf",
+  "format": "pdf",
+  "created": "2026-12-25T07:57:13+00:00",
+  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s20_seen_unseen_figure.py",
+  "script_sha256": "e533f6ce75a5d5af6d4b49cbbbda199517aac81bc6ea7dafe448f2700ec28874",
+  "git_commit": "7faca01af55a1ab7c26b5809db6ecdbe958096d7",
+  "inputs": [
+    {
+      "path": "app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
+      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
+      "sha256": "6de6bd1e894c6cf12808b853c0304c6596067613fe3a19a04024468237b9a006",
+      "bytes": 6910
+    }
+  ],
+  "rows": "35 species",
+  "seed": null,
+  "size": {
+    "width_mm": 120.0,
+    "height_mm": 102.0,
+    "venue": "gdocs",
+    "note": ""
+  },
+  "software": {
+    "python": "3.11.18",
+    "matplotlib": "3.11.2"
+  }
+}
