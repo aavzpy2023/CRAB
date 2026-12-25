@@ -112,6 +112,14 @@ PLOTTING = ("s16_taxonomy_figure", "s17_workflow_figure", "s22_methodology_figur
             "s19_external_validation_figure", "s20_seen_unseen_figure", "s21_rfam_error_figure",
             "s11_shap_figures")
 
+#: The width the manuscript is written at, drawn beside the journal's own.
+#:
+#: The journal takes 180 mm, a page of the manuscript 165.1 mm, and the figure has to be laid out at
+#: the size it is printed at, not scaled afterwards. Drawing only the journal's width left the
+#: figures the text actually uses outside the chain, to be drawn by hand step by step: the run then
+#: did not hold what the paper was built from, which is the whole point of having a run of record.
+MANUSCRIPT_VENUE = "gdocs"
+
 #: What steps 14.1 and 14 read, under ``DATA``; a test ties this list to the steps' own constants.
 RFAM_INPUTS = (
     "rfam/benchmark/regiones_bacteria_benchmark.tsv",
@@ -154,12 +162,18 @@ def unmet_needs(modules: list, tools: dict) -> list:
     return needs
 
 
-def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[dict] = None) -> list:
+def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[dict] = None,
+              venue: Optional[str] = None) -> list:
     """The arguments each step takes; the steps that only read data take none.
 
     Every training phase is told the same launch folder, so one chain leaves one dated folder
     holding ``balanced_tune/``, ``balanced_fit/`` and ``full/`` instead of three stamped siblings.
+
+    ``venue`` is for the second pass over a drawing step; the figure lands in a subfolder named for
+    it, so the two widths do not overwrite each other.
     """
+    if venue:
+        return step_argv(module, seed, jobs, launch, tools) + ["--venue", venue]
     if module in ("s04_tune_hyperparameters", "s06_train_full"):
         return ["--seed", str(seed), "--n-jobs", str(jobs), "--run", str(launch)]
     if module == "s03_sample_balanced":
@@ -247,11 +261,13 @@ def main(argv=None) -> int:
     launch.mkdir(parents=True, exist_ok=True)
     for number, label, module in planned:
         step = importlib.import_module(f"app.training.{module}")
-        code = step.main(step_argv(module, args.seed, jobs, launch, tools))
-        if code != 0:
-            print(f"\n   STOPPED at step {number} ({label}): it returned {code}. "
-                  f"Nothing after it was run.")
-            return code
+        for venue in (None, MANUSCRIPT_VENUE) if module in PLOTTING else (None,):
+            code = step.main(step_argv(module, args.seed, jobs, launch, tools, venue))
+            if code != 0:
+                where = f" at the {venue} width" if venue else ""
+                print(f"\n   STOPPED at step {number} ({label}){where}: it returned {code}. "
+                      f"Nothing after it was run.")
+                return code
     print(f"\n   the whole chain finished. Results in {launch}/")
     print(publication_notice(launch))
     return 0

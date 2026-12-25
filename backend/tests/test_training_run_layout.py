@@ -17,6 +17,7 @@ from app.training import s00_run_all as s00
 from app.training import s04_tune_hyperparameters as s04
 from app.training import s05_fit_threshold_compare as s05
 from app.training import s06_train_full as s06
+from app.training.modules import paper_style as ps
 from app.training.modules.steps import RUNS, finished_runs, launch_dir, step_dir
 
 
@@ -95,6 +96,26 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
     assert set(named) == {"s04_tune_hyperparameters", "s05_fit_threshold_compare", "s06_train_full", "s17_workflow_figure",
                           "s22_methodology_figure", "s15_artifact_inventory"}
     assert set(named.values()) == {str(launch)}
+
+
+def test_a_drawing_step_is_asked_for_the_manuscript_width_as_well(backend):
+    """The figures the text uses are 165.1 mm, not the journal's 180: both have to come out of the
+    run, or the ones the paper was built from were drawn by hand and the run does not hold them."""
+    launch = launch_dir("20261223_1930")
+    for module in s00.PLOTTING:
+        plain = s00.step_argv(module, 2027, 4, launch)
+        second = s00.step_argv(module, 2027, 4, launch, None, s00.MANUSCRIPT_VENUE)
+        assert "--venue" not in plain, module
+        assert second == plain + ["--venue", s00.MANUSCRIPT_VENUE], module
+    assert s00.MANUSCRIPT_VENUE in ps.VENUES
+
+
+def test_the_two_widths_do_not_overwrite_each_other(tmp_path):
+    for venue, where in (("default", "fig.pdf"), (s00.MANUSCRIPT_VENUE, f"{s00.MANUSCRIPT_VENUE}/fig.pdf")):
+        fig, _ = ps.figure(width="single", venue=venue)
+        assert ps.save(fig, tmp_path / "fig.pdf") == tmp_path / where
+    assert (tmp_path / "fig.pdf").is_file()
+    assert (tmp_path / s00.MANUSCRIPT_VENUE / "fig.pdf").is_file()
 
 
 @pytest.mark.parametrize("until, expected", [("5", ["2", "3", "4", "5"]), ("6", ["2", "3", "4", "5", "6"]),

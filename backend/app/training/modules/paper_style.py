@@ -272,8 +272,16 @@ def save(fig, path: str | Path, *, data: list[str | Path] | None = None,
     The creation timestamp is left out of the file. Both backends stamp it by default, which was the
     only thing that differed when a figure was redrawn from the same table by the same code: without
     it, redrawing a figure reproduces it byte for byte and a digest is enough to check one.
+
+    A figure drawn for a venue other than the journal goes in a subfolder named for it, so one step
+    can emit both widths without the second overwriting the first. The caller may name that folder
+    itself; it is not nested twice.
     """
     path = Path(path)
+    size = getattr(fig, "_paper_style", None)
+    venue = (size or {}).get("venue")
+    if venue and venue != "default" and path.parent.name != venue:
+        path = path.parent / venue / path.name
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix.lower() in {".jpg", ".jpeg"}:
         raise ValueError("JPEG is for photographs, not plots: save PDF, or PNG if a raster is required")
@@ -285,7 +293,6 @@ def save(fig, path: str | Path, *, data: list[str | Path] | None = None,
     fig.savefig(path, **savefig_kw)
     for ext in also or []:
         fig.savefig(path.with_suffix("." + ext.lstrip(".")), **savefig_kw)
-    size = getattr(fig, "_paper_style", None)
     if size is None:
         w, h = fig.get_size_inches()
         size = {"width_mm": round(float(w) / MM, 2), "height_mm": round(float(h) / MM, 2),
