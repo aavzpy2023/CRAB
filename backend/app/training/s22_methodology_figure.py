@@ -54,6 +54,19 @@ STAGES = ("data", "search", "threshold", "selection", "final", "validation")
 VALIDATIONS = ("held-out test partition", "external species set,\nagainst CPAT and CPC2",
                "human transfer · Rfam set", "SHAP on the training rows")
 
+#: The same protocol as a reader meets it first: what is done, in order, with no counts and no step
+#: numbers (the user, 2026-12-25).
+#:
+#: The labels name the work, never the sections that report it, because those are still being
+#: renumbered and renamed: a figure that mirrored them would go stale on the next pass through the
+#: manuscript. The detailed figure beside it carries every value.
+OVERVIEW = ("Dataset construction", "Hyper-parameter search", "Model comparison\nand selection",
+            "Final model (CRAB)", "External validation", "Interpretation")
+
+#: Which overview box names the algorithms. Comparing them under one protocol is the paper's
+#: contribution, and they are read from the run, so saying so costs no detail and cannot go stale.
+OVERVIEW_MODELS = 2
+
 
 def number(stage: str) -> int:
     """The number this figure gives a step, counted from one; see ``STAGES``."""
@@ -209,6 +222,57 @@ def draw(ax, protocol: Protocol, width: float, height: float) -> None:
             arrow(start, y0 + box_h / 2, start + (gap if left_to_right else -gap), y0 + box_h / 2)
 
 
+def draw_overview(ax, protocol: Protocol, width: float, height: float) -> None:
+    """The general view: one row of boxes, each naming a piece of the work, joined by arrows.
+
+    No numbers at all, so nothing here has to agree with the manuscript's own numbering, and no box
+    holds a value: the figure says what was done, and the detailed figure says with what.
+    """
+    from matplotlib.patches import FancyBboxPatch
+
+    ax.set(xlim=(0, width), ylim=(height, 0))
+    ax.axis("off")
+    columns, gap, margin = 3, 9.0, 0.6
+    box_w = (width - 2 * margin - gap * (columns - 1)) / columns
+    box_h, row_gap = (height - 2.0 - 9.0) / 2, 9.0
+    line = {"color": "0.3", "linewidth": 0.7}
+    rows = [1.0, 1.0 + box_h + row_gap]
+    models = " · ".join(MODEL_NAMES.get(name, name) for name in protocol.cv_f1)
+
+    places = []
+    for i in range(len(OVERVIEW)):
+        row, column = divmod(i, columns)
+        if row % 2:  # the lower row reads right to left, so the arrows never cross the figure
+            column = columns - 1 - column
+        places.append((margin + column * (box_w + gap), rows[row]))
+
+    for i, ((x0, y0), label) in enumerate(zip(places, OVERVIEW)):
+        last = i == len(OVERVIEW) - 1
+        ax.add_patch(FancyBboxPatch((x0, y0), box_w, box_h, boxstyle="round,pad=0,rounding_size=1.6",
+                                    facecolor="0.93" if last else "white", edgecolor="0.3",
+                                    linewidth=1.4 if last else 0.7))
+        centred = i != OVERVIEW_MODELS
+        ax.text(x0 + box_w / 2, y0 + box_h / 2 if centred else y0 + box_h / 2 - 2.2, label,
+                ha="center", va="center", fontsize=8, weight="bold", linespacing=1.3)
+        if not centred:
+            ax.text(x0 + box_w / 2, y0 + box_h / 2 + 4.6, models, ha="center", va="center",
+                    fontsize=6.6, color="0.25")
+
+    for i in range(len(OVERVIEW) - 1):
+        (x0, y0), (x1, _) = places[i], places[i + 1]
+        if x0 == x1:
+            ax.annotate("", (x0 + box_w / 2, y0 + box_h + row_gap), (x0 + box_w / 2, y0 + box_h),
+                        arrowprops={"arrowstyle": "-|>", "mutation_scale": 7, "shrinkA": 0,
+                                    "shrinkB": 0, **line})
+        else:
+            left_to_right = x1 > x0
+            start = x0 + box_w if left_to_right else x0
+            ax.annotate("", (start + (gap if left_to_right else -gap), y0 + box_h / 2),
+                        (start, y0 + box_h / 2),
+                        arrowprops={"arrowstyle": "-|>", "mutation_scale": 7, "shrinkA": 0,
+                                    "shrinkB": 0, **line})
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", help="launch folder holding full/ and balanced_fit/ (default: the newest)")
@@ -243,9 +307,23 @@ def main(argv=None) -> int:
     path = ps.save(fig, out / "fig_methodology.pdf", data=[str(p) for p in sources],
                    rows="every setting of the diagram; see load_protocol", also=["png"])
 
+    # The general view, drawn from the same protocol so the two can never disagree: the paper
+    # carries this one, the detailed one supports it.
+    height = 46.0
+    overview_fig, overview_ax = ps.figure(width="double", height_mm=height, venue=args.venue,
+                                          constrained=False)
+    overview_ax.set_position((0, 0, 1, 1))
+    draw_overview(overview_ax, protocol, width, height)
+    overview = ps.save(overview_fig, out / "fig_methodology_overview.pdf",
+                       data=[str(p) for p in sources],
+                       rows="the names of the algorithms compared; everything else is fixed text",
+                       also=["png"])
+
     for i, (title, lines) in enumerate(stage_text(protocol), start=1):
         print(f"   {i}. {title}: " + "; ".join(text.replace("\n", " ") for text in lines if text))
     print(f"   {path}  (+ .png, + .prov.json)")
+    print("   overview, no numbers: " + " -> ".join(label.replace("\n", " ") for label in OVERVIEW))
+    print(f"   {overview}  (+ .png, + .prov.json)")
     return 0
 
 

@@ -97,6 +97,20 @@ def test_the_model_boxes_cite_the_steps_of_the_methodology_figure(project):
     assert {"step 4 of Fig. 2", "step 5 of Fig. 2"} <= drawn
 
 
+def test_without_that_number_the_boxes_carry_no_step_at_all(project):
+    """A bare "step 4" names a numbering the manuscript may not use, so it is not drawn unasked."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots()
+    draw(ax, load(project), 180.0, 76.0, "")
+    drawn = {text.get_text() for text in ax.texts}
+    plt.close(fig)
+    assert not [text for text in drawn if text.startswith("step ")]
+
+
 def test_the_figure_and_its_record_are_written_in_the_run(project):
     assert main(["--run", str(project / "launch"), "--clustering", str(project / "clustering"),
                  "--species-table", str(project / "species.txt")]) == 0

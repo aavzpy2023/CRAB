@@ -8,7 +8,8 @@ import json
 import pandas as pd
 import pytest
 
-from app.training.s22_methodology_figure import STAGES, load_protocol, main, number
+from app.training.s22_methodology_figure import (OVERVIEW, STAGES, draw_overview, load_protocol,
+                                                  main, number)
 
 SETTINGS = {"seed": 2027, "cv": 5, "test_size": 0.2, "scoring": "f1", "stratify": True,
             "grouped_split": True, "pos_weight": 140.8615}
@@ -72,6 +73,26 @@ def test_the_figure_and_its_record_are_written_in_the_run(launch):
     assert main(["--run", str(launch)]) == 0
     folder = launch / "full" / "s22_methodology_figure"
     assert {path.name for path in folder.iterdir()} == {
-        "fig_methodology.pdf", "fig_methodology.png", "fig_methodology.prov.json"}
+        "fig_methodology.pdf", "fig_methodology.png", "fig_methodology.prov.json",
+        "fig_methodology_overview.pdf", "fig_methodology_overview.png",
+        "fig_methodology_overview.prov.json"}
     record = json.loads((folder / "fig_methodology.prov.json").read_text())
     assert len(record["inputs"]) == 5
+
+
+def test_the_overview_carries_no_number_and_no_section_name(launch):
+    """The figure the paper carries: what is done, in order. The user, 2026-12-25 — the manuscript's
+    sections are still being renamed and renumbered, and the figure has to survive that."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots()
+    draw_overview(ax, load_protocol(launch), 180.0, 46.0)
+    drawn = [text.get_text() for text in ax.texts if text.get_text()]  # the arrows carry no label
+    plt.close(fig)
+    models = " · ".join(load_protocol(launch).cv_f1)  # the algorithms compared, read from the run
+    assert [text for text in drawn if text != models] == list(OVERVIEW)
+    assert models in drawn
+    assert not [text for text in drawn if any(char.isdigit() for char in text)]

@@ -9,10 +9,11 @@ step then checks that each stage starts from what the one before it left, and re
 chain that does not close, because a diagram whose numbers do not subtract is the first thing a
 reviewer finds.
 
-The two model boxes carry the step of ``s22_methodology_figure`` they stand for, since this diagram
-shows where the data go and that one shows what was done to them; the number comes from that module,
-so inserting a step there renumbers both figures at once. ``--methodology-figure`` adds its number in
-the manuscript ("step 4 of Fig. 2").
+With ``--methodology-figure N`` the two model boxes cite the step of ``s22_methodology_figure`` they
+stand for, as it is numbered in the manuscript ("step 4 of Fig. 2"); without it they carry no step
+number, because a bare "step 4" names a numbering the manuscript may not use. The step keys are
+shared with that module, so inserting a step there renumbers both figures at once: this diagram
+shows where the data go, and that one what was done to them.
 
 The counts leave out the archaeal assemblies from the first box on. They were discarded after the
 within-species pass, but that pass ran one species at a time, so leaving them out earlier changes no
@@ -228,10 +229,11 @@ def draw(ax, flow: Workflow, width: float, height: float, cites: str = "") -> No
                                     facecolor="white", edgecolor="0.3", linewidth=edge))
         ax.text(x[5] + box_w / 2, y + 1.6, title, ha="center", va="top", fontsize=7, weight="bold")
         ax.text(x[5] + box_w / 2, y + 5.6, body, ha="center", va="top", fontsize=7, linespacing=1.15)
-        # The step of the methodology figure this box stands for: that one holds the search, the
-        # threshold rule and how the algorithm was chosen, which this diagram deliberately does not.
-        ax.text(x[5] + box_w / 2, y + row_h - 5.4, f"step {methodology_step(stage)}{cites}", ha="center",
-                va="bottom", fontsize=6.5, color="0.35", style="italic")
+        # Only when asked: a bare "step 4" names a numbering the manuscript may not use, and the
+        # user's figures carry no step numbers (2026-12-25).
+        if cites:
+            ax.text(x[5] + box_w / 2, y + row_h - 5.4, f"step {methodology_step(stage)}{cites}",
+                    ha="center", va="bottom", fontsize=6.5, color="0.35", style="italic")
         ax.text(x[5] + box_w / 2, y + row_h - 1.6, f"{cv}-fold grouped CV", ha="center", va="bottom", fontsize=7)
 
     model(row_y["ncRNA"], "Comparison", "\n".join(flow.models), flow.cv_comparison, 0.7, "selection")
