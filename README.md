@@ -42,8 +42,7 @@
 │       ├── components/      # Pure UI Views (Cards, Tables, Navbar)
 │       ├── hooks/           # Headless State Hooks (Upload, Table, Export)
 │       └── pages/           # Decoupled Routing Views (Home, Results)
-├── nginx/                   # Reverse Proxy Configuration (Port 80)
-└── leai_docs/               # Agentic Planning & Roadmap Trackers
+└── nginx/                   # Reverse Proxy Configuration (Port 80)
 ```
 
 ## 🚀 Quick Start
