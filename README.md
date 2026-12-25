@@ -21,7 +21,10 @@
 ## 🏗️ Technical Architecture
 
 - **Backend:** FastAPI 0.110+, Python 3.11+, Uvicorn (Asynchronous ASGI).
-- **ML Engine:** Native XGBoost (v2.0+) with calibrated 0.5466 threshold on P(ncRNA).
+- **ML Engine:** Native XGBoost (v2.0+) on P(ncRNA). There is no global cutoff: every model file
+  ships a `<model>.json` sidecar declaring its own, and a model without one is refused rather than
+  scored with somebody else's. The served `Bacteria.pkl` declares **0.488867**, fitted on
+  out-of-fold predictions of the full training set.
 - **Feature Engineering:** 64-dimensional non-overlapping codon matrix.
 - **Parsing:** Biopython stream-based FASTA processing (`Bio.SeqIO`).
 - **Frontend:** React 19 + Vite SPA (Headless hooks, JSZip, zero-I/O).
@@ -42,6 +45,7 @@
 │       ├── components/      # Pure UI Views (Cards, Tables, Navbar)
 │       ├── hooks/           # Headless State Hooks (Upload, Table, Export)
 │       └── pages/           # Decoupled Routing Views (Home, Results)
+├── standalone/              # Offline CLI + the builder of frontend/public/standalone.zip
 └── nginx/                   # Reverse Proxy Configuration (Port 80)
 ```
 
@@ -127,15 +131,30 @@ use the standalone Python CLI provided in the `standalone.zip` bundle
 
 ```bash
 unzip standalone.zip -d crab_cli
-cd crab_cli
+cd crab_cli/standalone
 pip install -r requirements.txt
 
-python cli.py --input sequences.fasta --output predictions.csv
+python crab_standalone.py -p sequences.fasta -o ./output/ -m Bacteria.pkl
 ```
+
+The bundle is built from this repository by [`standalone/build_zip.py`](standalone/build_zip.py),
+so it ships the same model and the same `Bacteria.json` cutoff the web platform serves.
+Rebuild it after touching either.
 
 ## 🧪 Model Training
 
-The XGBoost / Random Forest / SVM comparison lives in [`backend/app/training/`](backend/app/training/README.md) (pipeline diagram, steps and how to run it).
+The XGBoost / Random Forest / SVM comparison lives in [`backend/app/training/`](backend/app/training/README.md) (pipeline diagram, steps and how to run it). It is numbered so it reads in order; the main steps are:
+
+1. **Build the dataset.** ncRNA and coding sequences from Ensembl Bacteria, and declare what must not train: the species and strains that reappear in the external validation set are excluded before anything is fitted.
+2. **Search hyper-parameters** on a balanced 1:1 sample.
+3. **Compare the three algorithms** under one protocol, with cross-validation grouped by species so no species sits on both sides of a split. **The winner is named by the training CV F1 alone**, so the test side never chooses the algorithm.
+4. **Fit the winner on all the data** and derive its decision cutoff from out-of-fold predictions, which is what the model's `<model>.json` then declares.
+5. **Validate it away from home**: the external species set, the Rfam benchmark, transfer to *Homo sapiens*, and a head-to-head against CPAT and CPC2 on exactly the same sequences.
+6. **Interpret and draw.** SHAP over the selected model, and the manuscript's figures from what that step already computed.
+
+Every step runs as `python -m app.training.<step>` from `backend/`, writes into its own run folder, and records the files it read with their SHA-256. Steps 5 and 6 need data and external tools that are not in the repository; the training README says which.
+
+Run the test suite with `make audit` (it runs pytest from `backend/`, which is where the training tests expect to start).
 
 ## 🛡️ API Endpoints
 
