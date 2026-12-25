@@ -24,6 +24,7 @@ Requires matplotlib. Everything else is standard library.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import platform
 import subprocess
@@ -192,6 +193,9 @@ def _git_commit(start: Path) -> str | None:
     A figure is usually drawn before the code that draws it is committed, so a bare HEAD names the
     commit BEFORE the script that produced the figure: checking it out gives a different figure. The
     suffix says the record cannot be trusted to a commit; ``script_sha256`` is what pins the code.
+
+    Untracked files are not dirt: every run writes its own folder under ``runs/``, so counting them
+    would stamp ``-dirty`` on every figure the chain ever draws and the suffix would say nothing.
     """
     try:
         out = subprocess.run(["git", "-C", str(start), "rev-parse", "HEAD"],
@@ -199,17 +203,35 @@ def _git_commit(start: Path) -> str | None:
         head = out.stdout.strip()
         if not head:
             return None
-        status = subprocess.run(["git", "-C", str(start), "status", "--porcelain"],
+        status = subprocess.run(["git", "-C", str(start), "status", "--porcelain",
+                                 "--untracked-files=no"],
                                 capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
     return f"{head}-dirty" if status.stdout.strip() else head
 
 
+def _drawing_script() -> Path | None:
+    """The file of the nearest caller outside this module: the step that drew the figure.
+
+    Not ``sys.argv[0]``, which under ``s00_run_all`` is the chain runner: every figure of a chained
+    run then recorded the same script and the same digest, and the record named none of the code
+    that drew it.
+    """
+    frame = inspect.currentframe()
+    here = Path(__file__).resolve()
+    while frame is not None:
+        candidate = Path(frame.f_code.co_filename)
+        if candidate.resolve() != here:
+            return candidate.resolve() if candidate.exists() else None
+        frame = frame.f_back
+    return None
+
+
 def provenance(path: Path, data: list[str | Path], rows: str | None, seed: int | None,
                extra: dict | None, size: dict | None) -> dict:
     """The record written beside a figure. Missing input files are recorded as missing."""
-    script = Path(sys.argv[0]).resolve() if sys.argv and sys.argv[0] else None
+    script = _drawing_script()
     inputs = []
     for item in data:
         p = Path(item)

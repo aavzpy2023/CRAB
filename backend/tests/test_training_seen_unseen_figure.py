@@ -64,15 +64,23 @@ def test_the_same_table_redraws_the_same_bytes(run):
 
 def test_the_record_identifies_the_code_that_drew_the_figure(run):
     """Audit r3 R3: a figure is drawn before its script is committed, so a bare HEAD names the
-    commit before it. The script's own digest is what pins the code."""
+    commit before it. The script's own digest is what pins the code.
+
+    The script has to be this step's own file. Digesting ``sys.argv[0]`` passed this test while
+    recording the test runner here and ``s00_run_all`` in a chained run: the digest was of the
+    entry point, so it pinned nothing about the code that drew the figure.
+    """
     import hashlib
     import json
     from pathlib import Path
+
+    from app.training import s20_seen_unseen_figure
 
     assert main(["--run", str(run)]) == 0
     record = json.loads((run / "s20_seen_unseen_figure" / "fig_seen_unseen_f1.prov.json").read_text())
     script = Path(record["script"])
     assert script.is_file()
+    assert script == Path(s20_seen_unseen_figure.__file__).resolve()
     assert record["script_sha256"] == hashlib.sha256(script.read_bytes()).hexdigest()
     if record["git_commit"]:
         assert record["git_commit"].endswith("-dirty") or len(record["git_commit"]) == 40
