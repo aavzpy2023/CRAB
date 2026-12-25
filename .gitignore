@@ -219,10 +219,6 @@ __marimo__/
 _scripts/
 
 .python-version
-SKARCH_content.txt
-SKARCH_tree.txt
-SKDEV_content.txt
-SKDEV_tree.txt
 
 
 node_modules/
