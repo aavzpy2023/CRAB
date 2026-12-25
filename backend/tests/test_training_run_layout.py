@@ -119,7 +119,7 @@ def test_the_two_widths_do_not_overwrite_each_other(tmp_path):
 
 
 @pytest.mark.parametrize("until, expected", [("5", ["2", "3", "4", "5"]), ("6", ["2", "3", "4", "5", "6"]),
-                                             (None, ["2", "3", "4", "5", "6", "16", "17", "22", "7", "20",
+                                             (None, ["2", "3", "4", "5", "6", "23", "16", "17", "22", "7", "20",
                                                      "12", "19", "14.1", "14", "21", "10", "11", "15"])])
 def test_until_follows_the_chain_and_not_the_spelling_of_the_number(backend, capsys, until, expected):
     """As text "16" sorts before "5", which would draw the figure of a run that was never trained."""

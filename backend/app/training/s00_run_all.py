@@ -86,6 +86,7 @@ CHAIN = (
     ("4", "search the hyper-parameters", "s04_tune_hyperparameters"),
     ("5", "fit the models, set their cutoffs and compare them", "s05_fit_threshold_compare"),
     ("6", "train the winner on everything", "s06_train_full"),
+    ("23", "describe its cross-validation folds", "s23_fold_composition"),
     ("16", "draw the taxonomy figure", "s16_taxonomy_figure"),
     ("17", "draw the workflow figure", "s17_workflow_figure"),
     ("22", "draw the methodology figure", "s22_methodology_figure"),
@@ -102,7 +103,7 @@ CHAIN = (
 )
 
 #: Steps that work inside the trained model's own phase folder instead of the launch that holds it.
-READ_FULL = ("s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
+READ_FULL = ("s23_fold_composition", "s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
              "s19_external_validation_figure", "s20_seen_unseen_figure",
              "s14_1_rfam_benchmark", "s14_validate_rfam", "s21_rfam_error_figure",
              "s10_shap", "s11_shap_figures")
