@@ -1,0 +1,72 @@
+{
+  "step": "s29",
+  "run": "app/training/runs/20261225_0253/full",
+  "model": "xgboost",
+  "threshold": 0.48886674642562866,
+  "min_species_n": 10,
+  "table": {
+    "file": "app/training/datasets/table_full_labels.csv.gz",
+    "bytes": 707186
+  },
+  "taxonomy": {
+    "training": "app/training/datasets/species_taxonomy.csv",
+    "external": "app/training/datasets/external_taxonomy.csv",
+    "resolved_species": 690,
+    "of": 690
+  },
+  "phyla_in_training": [
+    "Actinomycetota",
+    "Bacillota",
+    "Bacteroidota",
+    "Chloroflexota",
+    "Cyanobacteriota",
+    "Deferribacterota",
+    "Pseudomonadota"
+  ],
+  "agrees_with_cv_fold_class_counts": true,
+  "spread": [
+    {
+      "partition": "cross_validation",
+      "species": 690,
+      "species_with_ncRNA": 679,
+      "recall_ncRNA": {
+        "min": 0.0,
+        "p10": 0.8571428571428571,
+        "median": 0.9555555555555556,
+        "p90": 1.0,
+        "max": 1.0,
+        "below_0.8": 30,
+        "zero": 1
+      },
+      "fpr_coding": {
+        "min": 0.0,
+        "median": 0.0,
+        "p90": 0.00040553280379600524,
+        "max": 0.009696092619392194,
+        "above_0.01": 0
+      }
+    },
+    {
+      "partition": "held_out",
+      "species": 170,
+      "species_with_ncRNA": 170,
+      "recall_ncRNA": {
+        "min": 0.5,
+        "p10": 0.875,
+        "median": 0.9565217391304348,
+        "p90": 1.0,
+        "max": 1.0,
+        "below_0.8": 1,
+        "zero": 0
+      },
+      "fpr_coding": {
+        "min": 0.0,
+        "median": 0.0,
+        "p90": 0.0005997655330147066,
+        "max": 0.002139037433155133,
+        "above_0.01": 0
+      }
+    }
+  ],
+  "external_species_resolved": 35
+}

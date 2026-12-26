@@ -119,6 +119,7 @@ PAPER = (
     ("26", "score the one-line rule baselines", "s26_baselines"),
     ("27", "fit the logistic-regression baseline", "s27_logistic_baseline"),
     ("28", "test the algorithm comparison for significance", "s28_algorithm_test"),
+    ("29", "spread the error over species, not folds", "s29_species_dispersion"),
 )
 
 #: Steps given the balanced phase of a launch rather than the launch itself.
@@ -128,7 +129,7 @@ BALANCED_PHASE = ("s27_logistic_baseline", "s28_algorithm_test")
 READ_FULL = ("s23_fold_composition", "s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
              "s19_external_validation_figure", "s20_seen_unseen_figure", "s25_frame_robustness",
              "s14_1_rfam_benchmark", "s14_validate_rfam", "s21_rfam_error_figure",
-             "s10_shap", "s11_shap_figures", "s26_baselines")
+             "s10_shap", "s11_shap_figures", "s26_baselines", "s29_species_dispersion")
 
 #: Steps that draw, and so need matplotlib; 10 and 11 need ``shap`` as well.
 PLOTTING = ("s16_taxonomy_figure", "s17_workflow_figure", "s22_methodology_figure",
@@ -198,6 +199,16 @@ def unmet_needs(modules: list, tools: dict) -> list:
         needs += [f"step 26: the human collection, in {path}"
                   for path in (DATA / "Homo_sapiens.GRCh38.ncrna.fa", DATA / "Homo_sapiens.GRCh38.cds.all.fa")
                   if not path.is_file()]
+    if "s29_species_dispersion" in modules:
+        # It needs two of the training table's columns, in the training table's order; the complete
+        # table is 5 GB and a machine that only checks the paper's numbers need not hold it.
+        labels = DATA / "table_full_labels.csv.gz"
+        if not (DATA / "table_full.csv").is_file() and not labels.is_file():
+            needs.append(f"step 29: the training table, or its label and group columns in {labels} "
+                         "(see the step's own docstring)")
+        if not (DATA / "external_taxonomy.csv").is_file():
+            needs.append("step 29: the lineages of the external species, from "
+                         "s29_1_external_taxonomy (without them it reports no phylum)")
     if "s24_supplementary_tables" in modules and not find_spec("openpyxl"):
         from app.training.s24_supplementary_tables import INSTALL_HINT as PAPER_HINT
 
@@ -225,6 +236,10 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[d
         return ["--n-jobs", str(jobs), "--run", str(launch)]
     if module in READ_FULL:
         argv = ["--run", str(launch / "full")]
+        if module == "s29_species_dispersion" and not (DATA / "table_full.csv").is_file():
+            labels = DATA / "table_full_labels.csv.gz"  # the two columns it needs, when the 5 GB table is elsewhere
+            if labels.is_file():
+                argv += ["--table", str(labels)]
         if module == "s12_compare_tools_cpc2_cpat":
             for name, value in (tools or {}).items():
                 argv += ["--" + name.replace("_", "-"), str(value)]
@@ -242,7 +257,7 @@ def main(argv=None) -> int:
     parser.add_argument("--until", default=None, choices=[n for n, _, _ in (*CHAIN, *PAPER)],
                         help="last step to run (default: all of the group being run)")
     parser.add_argument("--paper", action="store_true",
-                        help="run the manuscript's steps (26, 27, 28) over a finished run, "
+                        help="run the manuscript's steps (26 to 29) over a finished run, "
                              "instead of the training chain; needs --run")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--n-jobs", type=int, default=None)

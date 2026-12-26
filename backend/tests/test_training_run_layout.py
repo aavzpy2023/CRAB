@@ -318,7 +318,37 @@ def test_the_paper_group_holds_the_steps_that_are_not_in_the_chain(backend):
     paper = {module for _, _, module in s00.PAPER}
 
     assert chain & paper == set()
-    assert paper == {"s26_baselines", "s27_logistic_baseline", "s28_algorithm_test"}
+    assert paper == {"s26_baselines", "s27_logistic_baseline", "s28_algorithm_test",
+                     "s29_species_dispersion"}
+
+
+def test_step_29_is_given_the_label_columns_when_the_complete_table_is_not_here(backend, monkeypatch,
+                                                                               tmp_path):
+    """The complete table is 5 GB and lives on the training machine; the two columns step 29 reads
+    are 700 KB. A machine that holds only those must still be able to run the group."""
+    monkeypatch.setattr(s00, "DATA", tmp_path)
+    launch = launch_dir("20261223_1930")
+    labels = tmp_path / "table_full_labels.csv.gz"
+
+    assert s00.step_argv("s29_species_dispersion", 2027, 4, launch) == ["--run", str(launch / "full")]
+
+    labels.touch()
+    assert s00.step_argv("s29_species_dispersion", 2027, 4, launch) == [
+        "--run", str(launch / "full"), "--table", str(labels)]
+
+    (tmp_path / "table_full.csv").touch()  # with the real table there, it is the one the run recorded
+    assert s00.step_argv("s29_species_dispersion", 2027, 4, launch) == ["--run", str(launch / "full")]
+
+
+def test_step_29_says_in_advance_what_it_has_no_way_of_reading(backend, monkeypatch, tmp_path):
+    """Both of its inputs come from outside the chain, so a plan that includes it on a bare machine
+    has to say so before the group starts."""
+    monkeypatch.setattr(s00, "DATA", tmp_path)
+
+    needs = s00.unmet_needs(["s29_species_dispersion"], {})
+
+    assert any("step 29: the training table" in need for need in needs)
+    assert any("lineages of the external species" in need for need in needs)
 
 
 def test_the_paper_steps_are_told_which_phase_to_read(backend):

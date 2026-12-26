@@ -29,6 +29,8 @@ each time, so after one pass through the menu you know how to run any piece of i
     s26  score the one-line rule baselines on the same three sets
     s27  fit a logistic regression on the same features, under the same protocol (after s05)
     s28  test whether the algorithms differ by more than fold noise (after s23, s27 optional)
+    s29.1 resolve the lineage of the external species (before s29)
+    s29  spread the error over species instead of folds (after s06, s07; s29.1 optional)
     s00  all of 2 to 6, then 23, 16, 17, 22, 7, 20, 25, 12, 19, 14.1, 14, 21, 10, 11, 24 and 15,
          order, after one confirmation
 
@@ -85,6 +87,8 @@ MENU: List[Tuple[str, str, str]] = [
     ("26", "score the one-line rule baselines", "s26_baselines"),
     ("27", "fit the logistic-regression baseline", "s27_logistic_baseline"),
     ("28", "test the algorithm comparison for significance", "s28_algorithm_test"),
+    ("29.1", "resolve the lineage of the external species", "s29_1_external_taxonomy"),
+    ("29", "spread the error over species, not folds", "s29_species_dispersion"),
     ("0", "run steps 2 to 6 in order, then the figures, the external validation and the inventory", "s00_run_all"),
 ]
 
@@ -125,6 +129,14 @@ def ask_arguments(module: str) -> List[str]:
     if module == "s28_algorithm_test":
         run_dir = ask("Balanced phase to test (empty for the newest)", "")
         argv += ["--run", run_dir] if run_dir else []
+    if module == "s29_1_external_taxonomy":
+        dump = ask("Folder with NCBI's rankedlineage.dmp (empty to ask NCBI instead)", "")
+        argv += ["--taxdump", dump] if dump else ["--online"]
+    if module == "s29_species_dispersion":
+        run_dir = ask("Full phase to describe (empty for the newest)", "")
+        argv += ["--run", run_dir] if run_dir else []
+        table = ask("Training table, or its label and group columns (empty for the recorded one)", "")
+        argv += ["--table", table] if table else []
     if module == "s25_frame_robustness":
         argv += ["--run", ask("Run folder of the trained model", "")]
         families = ask("Families to measure, comma separated "
