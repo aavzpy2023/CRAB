@@ -34,6 +34,7 @@ Run it from ``backend/``::
     python -m app.training.s31_popcorn_comparison --run app/training/runs/<date>_<time>/full
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -41,7 +42,8 @@ from pathlib import Path
 import pandas as pd
 
 try:
-    from app.training.modules.coding_tools import POPCORN_HOME, check_covered, popcorn_scores
+    from app.training.modules.coding_tools import (POPCORN_HOME, check_covered, popcorn_model,
+                                                   popcorn_scores)
     from app.training.modules.steps import (banner, finished_runs, require_backend_cwd, step_dir)
     from app.training.s12_compare_tools_cpc2_cpat import (EXTERNAL_DIR, external_sequences,
                                                            metrics_per_species)
@@ -85,6 +87,16 @@ def shared_sequences(run: Path, external_dir: Path, work: Path):
     print(f"   step 12 kept no {SEQUENCES}; rebuilding it from {external_dir}")
     fasta, table = external_sequences(external_dir, work)
     return fasta, table, "rebuilt from the external species, step 12's own code"
+
+
+def model_record(popcorn_home: Path) -> dict:
+    """Which of Popcorn's two pickles answered, by name and digest.
+
+    It ships each one twice, identical in content but written under different scikit-learn versions
+    (``DataFiles/README.txt``), so the name alone does not identify what ran.
+    """
+    model, stats = popcorn_model(popcorn_home)
+    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in (model, stats)}
 
 
 def seen_species(run: Path) -> dict:
@@ -150,7 +162,7 @@ def main(argv=None) -> int:
                       "from_step": "s12_compare_tools_cpc2_cpat", "source": came_from},
         "tool": {
             "name": TOOL, "home": str(args.popcorn_home), "version": "1.0",
-            "model": "DataFiles/model.all.pickle, as distributed",
+            "model": model_record(args.popcorn_home),
             "genome": None,
             "genome_note": "run without -g: with a genome Popcorn uses that genome's annotation, "
                            "which CRAB is not given",

@@ -5,6 +5,7 @@ that reproduces its documented interface: ``-f`` in, ``-o`` out, and a tab-separ
 ``Sequence ID``, ``Coding Probability`` and ``Prediction`` with the identifier padded.
 """
 import json
+import tempfile
 import textwrap
 from pathlib import Path
 
@@ -162,6 +163,27 @@ def test_a_sequence_popcorn_did_not_score_stops_the_step(tmp_path, run):
     with pytest.raises(SystemExit, match="Popcorn"):
         main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1",
                  "--external-dir", str(tmp_path / "unused")])
+
+
+
+def test_the_v2_pickles_are_preferred_when_they_are_there():
+    """Popcorn ships each pickle twice; the newer stack's copy is the one to load."""
+    from app.training.modules.coding_tools import popcorn_model
+    home = fake_popcorn(Path(tempfile.mkdtemp()))
+    assert [p.name for p in popcorn_model(home)] == ["model.all.pickle", "genome.all.pickle"]
+    for name in ("model.all.pickle", "genome.all.pickle"):
+        (home / "DataFiles" / f"{name}.v2").write_text("newer", encoding="utf-8")
+    assert [p.name for p in popcorn_model(home)] == ["model.all.pickle.v2", "genome.all.pickle.v2"]
+
+
+def test_the_record_names_the_pickle_that_answered(tmp_path, run):
+    home = fake_popcorn(tmp_path / "popcorn")
+    (home / "DataFiles" / "model.all.pickle.v2").write_text("newer", encoding="utf-8")
+    (home / "DataFiles" / "genome.all.pickle.v2").write_text("newer", encoding="utf-8")
+    assert main(["--run", str(run), "--popcorn-home", str(home),
+                 "--external-dir", str(tmp_path / "unused")]) == 0
+    record = json.loads((run / "s31_popcorn_comparison" / "popcorn_comparison_meta.json").read_text())
+    assert sorted(record["tool"]["model"]) == ["genome.all.pickle.v2", "model.all.pickle.v2"]
 
 
 def test_the_fasta_is_taken_from_step_12_working_folder_too(tmp_path, run):

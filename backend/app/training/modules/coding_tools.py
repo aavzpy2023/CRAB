@@ -255,6 +255,25 @@ def parse_popcorn(path: Path) -> pd.DataFrame:
     return table.set_index(table["id"].astype(str))[["coding_probability", "label"]]
 
 
+def popcorn_model(popcorn_home: Path) -> tuple:
+    """Popcorn's model and genome statistics, preferring the copy its README calls ``.v2``.
+
+    Popcorn ships each pickle twice, identical in content: one written under scikit-learn 1.0.2 and
+    numpy 1.21, one under 1.5.2 and numpy 2.0. Neither matches the version this project pins, but a
+    pickle written by 1.0.2 can be unpickled by a modern scikit-learn without raising and still
+    rebuild an estimator whose defaults have since changed, which would show up as plausible wrong
+    numbers rather than as an error. The nearer file is therefore the one to use.
+    """
+    chosen = []
+    for name in ("model.all.pickle", "genome.all.pickle"):
+        first = popcorn_home / "DataFiles" / name
+        if not first.is_file():
+            raise SystemExit(f"coding tools: Popcorn's {name} is missing from {first.parent}")
+        newer = first.with_suffix(first.suffix + ".v2")
+        chosen.append(newer if newer.is_file() else first)
+    return tuple(chosen)
+
+
 def popcorn_scores(fasta: Path, work: Path, popcorn_home: Path, python: str,
                    jobs: int = 1) -> pd.DataFrame:
     """Popcorn's coding probability and its own label, per identifier.
@@ -271,11 +290,7 @@ def popcorn_scores(fasta: Path, work: Path, popcorn_home: Path, python: str,
     script = popcorn_home / "Popcorn.py"
     if not script.is_file():
         raise SystemExit(f"coding tools: Popcorn not found at {script}. To install it:\n{POPCORN_RECIPE}")
-    model = popcorn_home / "DataFiles" / "model.all.pickle"
-    stats = popcorn_home / "DataFiles" / "genome.all.pickle"
-    for needed in (model, stats):
-        if not needed.is_file():
-            raise SystemExit(f"coding tools: Popcorn's {needed.name} is missing from {needed.parent}")
+    model, stats = popcorn_model(popcorn_home)
     pieces = split_fasta(fasta.resolve(), jobs, work / "popcorn_parts")
     print(f"   Popcorn: {len(pieces)} part(s) of {fasta.name}, run side by side")
     outputs = [piece.with_suffix(".out.tsv") for piece in pieces]
