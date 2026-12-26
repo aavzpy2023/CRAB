@@ -1,14 +1,14 @@
 {
   "figure": "fig_seen_unseen_f1.pdf",
   "format": "pdf",
-  "created": "2026-12-25T07:57:12+00:00",
-  "script": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s20_seen_unseen_figure.py",
-  "script_sha256": "e533f6ce75a5d5af6d4b49cbbbda199517aac81bc6ea7dafe448f2700ec28874",
-  "git_commit": "7faca01af55a1ab7c26b5809db6ecdbe958096d7",
+  "created": "2026-12-26T22:20:01+00:00",
+  "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s20_seen_unseen_figure.py",
+  "script_sha256": "e6f2b6607a1f23fb1e9f2a0e70a88569a8f56ed7ec31f6994c874c48a585b46d",
+  "git_commit": "d40121db22df8fa1697caa1f6a17f06506a3934e-dirty",
   "inputs": [
     {
       "path": "app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
-      "resolved": "/home/andrey/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
+      "resolved": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
       "sha256": "6de6bd1e894c6cf12808b853c0304c6596067613fe3a19a04024468237b9a006",
       "bytes": 6910
     }
@@ -22,7 +22,7 @@
     "note": ""
   },
   "software": {
-    "python": "3.11.18",
-    "matplotlib": "3.11.2"
+    "python": "3.13.13",
+    "matplotlib": "3.11.0"
   }
 }
