@@ -100,10 +100,10 @@ def test_a_missing_source_names_the_step_that_writes_it(launch):
 
 
 def test_an_empty_source_is_refused(launch):
-    path = launch / "full" / "s23_fold_composition" / "fold_composition.csv"
-    fold_frame().head(0).to_csv(path, index=False)
+    table = TABLES[0]  # Its own phase, so renumbering the tables does not move this test's target.
+    fold_frame().head(0).to_csv(launch / table.phase / table.source, index=False)
     with pytest.raises(SystemExit, match="holds no rows"):
-        read_table(launch, TABLES[0])
+        read_table(launch, table)
 
 
 def test_a_phase_folder_resolves_to_the_launch_that_holds_it(launch):

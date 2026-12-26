@@ -2,25 +2,9 @@
   "step": "s24",
   "run": "app/training/runs/20261225_0253",
   "workbook": "app/training/runs/20261225_0253/s24_supplementary_tables/supplementary.xlsx",
-  "bytes": 13941,
+  "bytes": 13936,
   "tables": {
     "S1": {
-      "file": "app/training/runs/20261225_0253/full/s23_fold_composition/fold_composition.csv",
-      "bytes": 314,
-      "sha256": "2ddbf3b8450758071f428d8d3725cdc81a5a41728db23a5a43e066a88bb69085",
-      "rows": 5,
-      "columns": [
-        "fold",
-        "n_species",
-        "n_species_both_classes",
-        "n_ncRNA",
-        "n_coding",
-        "n_sequences",
-        "largest_species",
-        "f1_xgboost"
-      ]
-    },
-    "S2": {
       "file": "app/training/runs/20261225_0253/balanced_fit/s23_fold_composition/fold_composition.csv",
       "bytes": 394,
       "sha256": "c03f78382fbe5478b650078e848ee54acc8d413141c33c93ea1ea2b59e490ebc",
@@ -35,6 +19,22 @@
         "largest_species",
         "f1_random_forest",
         "f1_svm",
+        "f1_xgboost"
+      ]
+    },
+    "S2": {
+      "file": "app/training/runs/20261225_0253/full/s23_fold_composition/fold_composition.csv",
+      "bytes": 314,
+      "sha256": "2ddbf3b8450758071f428d8d3725cdc81a5a41728db23a5a43e066a88bb69085",
+      "rows": 5,
+      "columns": [
+        "fold",
+        "n_species",
+        "n_species_both_classes",
+        "n_ncRNA",
+        "n_coding",
+        "n_sequences",
+        "largest_species",
         "f1_xgboost"
       ]
     },

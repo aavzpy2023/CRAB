@@ -69,12 +69,15 @@ class Table(NamedTuple):
 #:
 #: ``number`` is what the manuscript cites. The order here is the order of the sheets, so changing
 #: the numbering is changing this tuple: no other file names a supplementary table.
+#:
+#: The balanced-phase folds come first because the manuscript cites them first, in the algorithm
+#: comparison, and the journal numbers supplementary items by order of first appearance.
 TABLES = (
-    Table(1, "S1 CV folds full", "Composition of the cross-validation folds of the complete dataset",
-          "full", "s23_fold_composition/fold_composition.csv", "folds"),
-    Table(2, "S2 CV folds balanced", "Composition of the cross-validation folds of the balanced dataset, "
+    Table(1, "S1 CV folds balanced", "Composition of the cross-validation folds of the balanced dataset, "
           "on which the three algorithms were compared",
           "balanced_fit", "s23_fold_composition/fold_composition.csv", "folds"),
+    Table(2, "S2 CV folds full", "Composition of the cross-validation folds of the complete dataset",
+          "full", "s23_fold_composition/fold_composition.csv", "folds"),
     Table(3, "S3 External by species", "Performance of CRAB on each species of the external validation set, "
           "at its natural class prevalence",
           "full", "s07_validate_external/external_validation.csv", "external"),
