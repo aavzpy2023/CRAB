@@ -2,7 +2,9 @@
 import pandas as pd
 import pytest
 
-from app.training.s20_seen_unseen_figure import below_whisker, load_scores, main, summarise
+from app.training.s20_seen_unseen_figure import (
+    archaeon_key, below_whisker, load_scores, main, summarise,
+)
 
 SEEN = {"Bacillus_cereus": 0.98, "Vibrio_cholerae": 0.96, "Yersinia_pestis": 0.97}
 UNSEEN = {"Nitrosopumilus_maritimus": 1.0, "Synechocystis_sp": 0.95, "Aquifex_aeolicus": 0.94,
@@ -20,6 +22,37 @@ def run(tmp_path):
 
 def scores(run):
     return run / "s07_validate_external" / "external_validation.csv"
+
+
+def test_the_archaeon_key_is_drawn_outside_the_axes():
+    """Round-1 comment m15: inside the axes the lone marker reads as another species."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, (top, bottom) = plt.subplots(nrows=2, layout="constrained")
+    bottom.scatter([0], [0], marker="D", label="Archaeon")
+    try:
+        assert archaeon_key(fig, (top, bottom)) is True
+        assert len(fig.legends) == 1
+        assert fig.legends[0].get_texts()[0].get_text() == "Archaeon"
+        assert top.get_legend() is None and bottom.get_legend() is None
+    finally:
+        plt.close(fig)
+
+
+def test_no_archaeon_no_key():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(layout="constrained")
+    ax.scatter([0], [0])
+    try:
+        assert archaeon_key(fig, (ax,)) is False
+        assert not fig.legends
+    finally:
+        plt.close(fig)
 
 
 def test_each_group_keeps_its_own_species_and_u(run):

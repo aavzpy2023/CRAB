@@ -108,6 +108,21 @@ def draw_groups(ax, table, low: float, high: float) -> None:
     ax.set_axisbelow(True)
 
 
+def archaeon_key(fig, axes) -> bool:
+    """Draw the archaeon marker's key outside the axes. Returns whether one was drawn.
+
+    Inside the axes a lone marker with nothing plotted around it reads as one more species, which
+    is what round-1 comment m15 reported; ``outside`` hands the placement to the constrained layout.
+    """
+    for ax in axes:
+        handles, names = ax.get_legend_handles_labels()
+        if handles:
+            fig.legend(handles[:1], names[:1], loc="outside lower right",
+                       handletextpad=0.1, frameon=False)
+            return True
+    return False
+
+
 def figure_groups(table, out: Path, source: Path, venue: str) -> Path:
     fig, (top, bottom) = ps.figure(width="onehalf", height=0.85, venue=venue, nrows=2, sharex=True,
                                    gridspec_kw={"height_ratios": (2.2, 1)})
@@ -128,9 +143,7 @@ def figure_groups(table, out: Path, source: Path, venue: str) -> Path:
                       [f"{name} in training\n(n = {sizes[seen]})" for seen, name, _ in GROUPS])
     fig.supylabel("F1-score", fontsize=top.yaxis.label.get_size())
     if table["species"].isin(ARCHAEA).any():
-        handles, names = top.get_legend_handles_labels()
-        more = bottom.get_legend_handles_labels()
-        bottom.legend((handles + more[0])[:1], (names + more[1])[:1], loc="lower left", handletextpad=0.1)
+        archaeon_key(fig, (top, bottom))
     return ps.save(fig, out / "fig_seen_unseen_f1.pdf", data=[str(source)],
                    rows=f"{len(table)} species", also=["png"])
 
