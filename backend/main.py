@@ -23,6 +23,13 @@ from app.utils.feature_extraction import extract_3mers, KMER_KEYS
 
 DNA_KMERS = [''.join(p) for p in itertools.product(['A', 'C', 'G', 'T'], repeat=3)]
 
+# Kept in the model folder but never offered. ``old_Bacteria`` is the co-author's
+# original predictor, and its Youden cutoff (0.546569) is not the threshold this
+# work reports, so listing it would let a user score against a superseded one. The
+# file stays on disk because her training script has not been recovered and it is
+# the only artefact of it left here.
+NOT_SERVED = frozenset({"old_Bacteria"})
+
 def activate_model(app: FastAPI, path) -> None:
     """Loads a model together with the cutoff it must be read with.
 
@@ -43,10 +50,28 @@ def _model_dir() -> Path:
     return Path(__file__).resolve().parent / "app" / "models"
 
 
+def served_models(*patterns: str) -> List[Path]:
+    """The model files the API offers, by glob pattern, each group sorted by name.
+
+    ``NOT_SERVED`` is applied here alone, so the catalogue and the model activated at
+    startup cannot disagree about what is on offer.
+    """
+    folder = _model_dir()
+    if not folder.exists():
+        return []
+    found: List[Path] = []
+    for pattern in patterns:
+        # By stem, not by the path itself: the catalogue is keyed on the stem, and a
+        # test may hand this a stand-in that only carries one.
+        kept = (p for p in folder.glob(pattern) if p.stem not in NOT_SERVED)
+        found.extend(sorted(kept, key=lambda p: p.stem))
+    return found
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handles application startup and shutdown events."""
-    candidates = sorted(_model_dir().glob("*.pkl")) + sorted(_model_dir().glob("*.joblib"))
+    candidates = served_models("*.pkl", "*.joblib")
     if candidates:
         try:
             activate_model(app, candidates[0])
@@ -62,10 +87,7 @@ app = FastAPI(lifespan=lifespan)
 @app.get("/api/v1/models")
 def get_models():
     """Available models and, for each, the cutoff it is read with."""
-    model_dir = _model_dir()
-    if not model_dir.exists():
-        return {"models": [], "thresholds": {}}
-    paths = sorted(model_dir.glob("*.pkl"), key=lambda p: p.stem)
+    paths = served_models("*.pkl")
     thresholds = {}
     for path in paths:
         try:

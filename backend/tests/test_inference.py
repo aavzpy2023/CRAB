@@ -87,4 +87,15 @@ def test_models_endpoint_reports_each_cutoff():
     body = client.get("/api/v1/models").json()
     assert "Bacteria" in body["models"]
     assert body["thresholds"]["Bacteria"] == pytest.approx(0.48886674642562866)
-    assert body["thresholds"]["old_Bacteria"] == pytest.approx(0.546569037437439)
+
+
+def test_models_endpoint_hides_the_models_kept_but_not_served():
+    """``old_Bacteria.pkl`` is on disk and must not be offered: its Youden cutoff is
+    not the threshold the study reports, and a user picking it would score with that."""
+    from pathlib import Path
+
+    models = Path(__file__).resolve().parents[1] / "app" / "models"
+    assert (models / "old_Bacteria.pkl").exists()
+    body = client.get("/api/v1/models").json()
+    assert "old_Bacteria" not in body["models"]
+    assert "old_Bacteria" not in body["thresholds"]
