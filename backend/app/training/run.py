@@ -23,8 +23,10 @@ each time, so after one pass through the menu you know how to run any piece of i
     s19  draw the external validation, species by species (after s07 and s12)
     s20  draw CRAB's F1 on species seen and unseen in training (after s07)
     s21  draw the Rfam validation errors, class by class (after s14)
-    s00  all of 2 to 6, then 16, 17, 22, 7, 20, 12, 19, 14.1, 14, 21, 10, 11 and 15, in order,
-         after one confirmation
+    s23  describe the cross-validation folds of a finished run
+    s24  collect the supplementary tables into one workbook (after s23 and s07)
+    s00  all of 2 to 6, then 23, 16, 17, 22, 7, 20, 12, 19, 14.1, 14, 21, 10, 11, 24 and 15, in
+         order, after one confirmation
 
 The order matters and the menu follows it. What each step needs from the one before is stated in
 that step's own file, at the top.
@@ -73,6 +75,8 @@ MENU: List[Tuple[str, str, str]] = [
     ("20", "draw CRAB's F1 on the external species, seen and unseen in training", "s20_seen_unseen_figure"),
     ("21", "draw the Rfam validation errors, class by class", "s21_rfam_error_figure"),
     ("22", "draw the protocol as six numbered steps (the methodology figure)", "s22_methodology_figure"),
+    ("23", "describe the cross-validation folds of a finished run", "s23_fold_composition"),
+    ("24", "collect the supplementary tables into one workbook", "s24_supplementary_tables"),
     ("0", "run steps 2 to 6 in order, then the figures, the external validation and the inventory", "s00_run_all"),
 ]
 
@@ -136,8 +140,13 @@ def ask_arguments(module: str) -> List[str]:
     if module == "s21_rfam_error_figure":
         run = ask("Run folder scored by step 14 (empty for the newest full run)", "")
         argv += ["--run", run] if run else []
-    if module == "s15_artifact_inventory":
-        run = ask("Launch folder to inventory (empty for the published run)", "")
+    if module == "s23_fold_composition":
+        run = ask("Phase folder whose folds to describe, full/ or balanced_fit/ "
+                  "(empty for the newest full run)", "")
+        argv += ["--run", run] if run else []
+    if module in ("s15_artifact_inventory", "s24_supplementary_tables"):
+        what = "inventory" if module == "s15_artifact_inventory" else "collect the tables of"
+        run = ask(f"Launch folder to {what} (empty for the published run)", "")
         argv += ["--run", run] if run else []
     if module == "s18_publish_run":
         run = ask("Launch folder to publish (empty for the newest finished one)", "")

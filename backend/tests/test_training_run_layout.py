@@ -94,7 +94,7 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
     for module in s00.READ_FULL:
         assert named.pop(module) == str(launch / "full")  # it reads a phase, not the launch
     assert set(named) == {"s04_tune_hyperparameters", "s05_fit_threshold_compare", "s06_train_full", "s17_workflow_figure",
-                          "s22_methodology_figure", "s15_artifact_inventory"}
+                          "s22_methodology_figure", "s24_supplementary_tables", "s15_artifact_inventory"}
     assert set(named.values()) == {str(launch)}
 
 
@@ -120,7 +120,7 @@ def test_the_two_widths_do_not_overwrite_each_other(tmp_path):
 
 @pytest.mark.parametrize("until, expected", [("5", ["2", "3", "4", "5"]), ("6", ["2", "3", "4", "5", "6"]),
                                              (None, ["2", "3", "4", "5", "6", "23", "16", "17", "22", "7", "20",
-                                                     "12", "19", "14.1", "14", "21", "10", "11", "15"])])
+                                                     "12", "19", "14.1", "14", "21", "10", "11", "24", "15"])])
 def test_until_follows_the_chain_and_not_the_spelling_of_the_number(backend, capsys, until, expected):
     """As text "16" sorts before "5", which would draw the figure of a run that was never trained."""
     assert s00.main(["--dry-run", *(["--until", until] if until else [])]) == 0

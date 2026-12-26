@@ -7,6 +7,7 @@ This is the one command that reproduces the experiment end to end:
     4. search the hyper-parameters               (s04_tune_hyperparameters)
     5. fit them, set their cutoffs, compare them (s05_fit_threshold_compare)
     6. train the winner on the whole dataset     (s06_train_full)
+   23. describe its cross-validation folds       (s23_fold_composition)
    16. draw the taxonomy figure of that run      (s16_taxonomy_figure)
    17. draw the workflow figure of that run      (s17_workflow_figure)
    22. draw the methodology figure               (s22_methodology_figure)
@@ -19,6 +20,7 @@ This is the one command that reproduces the experiment end to end:
    21. draw its errors, class by class           (s21_rfam_error_figure)
    10. explain that model with SHAP              (s10_shap)
    11. draw the SHAP figures                     (s11_shap_figures)
+   24. collect the supplementary tables          (s24_supplementary_tables)
    15. inventory the data and the run            (s15_artifact_inventory)
 
 The figures come after the training so that they always show the data of the run just made. They take
@@ -99,6 +101,7 @@ CHAIN = (
     ("21", "draw its errors, class by class", "s21_rfam_error_figure"),
     ("10", "explain that model with SHAP", "s10_shap"),
     ("11", "draw the SHAP figures", "s11_shap_figures"),
+    ("24", "collect the supplementary tables", "s24_supplementary_tables"),
     ("15", "inventory the data and the run", "s15_artifact_inventory"),
 )
 
@@ -160,6 +163,10 @@ def unmet_needs(modules: list, tools: dict) -> list:
         needs.append(f"the figure steps: matplotlib ({INSTALL_HINT})")
     if {"s10_shap", "s11_shap_figures"} & planned and not find_spec("shap"):
         needs.append(f"steps 10 and 11: shap ({INSTALL_HINT})")
+    if "s24_supplementary_tables" in modules and not find_spec("openpyxl"):
+        from app.training.s24_supplementary_tables import INSTALL_HINT as PAPER_HINT
+
+        needs.append(f"step 24: openpyxl ({PAPER_HINT})")
     return needs
 
 
@@ -187,7 +194,8 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[d
             for name, value in (tools or {}).items():
                 argv += ["--" + name.replace("_", "-"), str(value)]
         return argv
-    if module in ("s17_workflow_figure", "s22_methodology_figure", "s15_artifact_inventory"):
+    if module in ("s17_workflow_figure", "s22_methodology_figure", "s24_supplementary_tables",
+                  "s15_artifact_inventory"):
         return ["--run", str(launch)]
     return []
 

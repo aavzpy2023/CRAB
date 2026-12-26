@@ -1,0 +1,67 @@
+{
+  "step": "s24",
+  "run": "app/training/runs/20261225_0253",
+  "workbook": "app/training/runs/20261225_0253/s24_supplementary_tables/supplementary.xlsx",
+  "bytes": 13941,
+  "tables": {
+    "S1": {
+      "file": "app/training/runs/20261225_0253/full/s23_fold_composition/fold_composition.csv",
+      "bytes": 314,
+      "sha256": "2ddbf3b8450758071f428d8d3725cdc81a5a41728db23a5a43e066a88bb69085",
+      "rows": 5,
+      "columns": [
+        "fold",
+        "n_species",
+        "n_species_both_classes",
+        "n_ncRNA",
+        "n_coding",
+        "n_sequences",
+        "largest_species",
+        "f1_xgboost"
+      ]
+    },
+    "S2": {
+      "file": "app/training/runs/20261225_0253/balanced_fit/s23_fold_composition/fold_composition.csv",
+      "bytes": 394,
+      "sha256": "c03f78382fbe5478b650078e848ee54acc8d413141c33c93ea1ea2b59e490ebc",
+      "rows": 5,
+      "columns": [
+        "fold",
+        "n_species",
+        "n_species_both_classes",
+        "n_ncRNA",
+        "n_coding",
+        "n_sequences",
+        "largest_species",
+        "f1_random_forest",
+        "f1_svm",
+        "f1_xgboost"
+      ]
+    },
+    "S3": {
+      "file": "app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
+      "bytes": 6910,
+      "sha256": "6de6bd1e894c6cf12808b853c0304c6596067613fe3a19a04024468237b9a006",
+      "rows": 35,
+      "columns": [
+        "species",
+        "assembly",
+        "n_ncRNA",
+        "n_coding",
+        "tp",
+        "fn",
+        "tn",
+        "fp",
+        "accuracy",
+        "precision",
+        "recall_ncRNA",
+        "recall_coding",
+        "f1",
+        "mcc",
+        "auc",
+        "skipped",
+        "seen_in_training"
+      ]
+    }
+  }
+}
