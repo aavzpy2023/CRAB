@@ -1,0 +1,47 @@
+{
+  "step": "s30",
+  "run": "app/training/runs/20261225_0253/full",
+  "model": "xgboost",
+  "threshold": 0.48886674642562866,
+  "lengths": {
+    "file": "app/training/datasets/table_full_lengths.csv.gz",
+    "checked_against": "app/training/datasets/table_full_labels.csv.gz"
+  },
+  "partition": {
+    "sequences": 3424961,
+    "folds": 5
+  },
+  "bounds_nt": [
+    100,
+    200,
+    300,
+    500,
+    1000
+  ],
+  "distribution": [
+    {
+      "class": "ncRNA",
+      "n": 30172,
+      "min": 28,
+      "p10": 70.0,
+      "median": 116.0,
+      "mean": 168.1985615802731,
+      "p90": 282.0,
+      "max": 3963,
+      "at_or_below_100": 0.4037186795704627,
+      "at_or_below_300": 0.9141919660612489
+    },
+    {
+      "class": "coding_protein",
+      "n": 4251060,
+      "min": 42,
+      "p10": 261.0,
+      "median": 783.0,
+      "mean": 928.34206433219,
+      "p90": 1662.0,
+      "max": 57837,
+      "at_or_below_100": 0.0029352679096507693,
+      "at_or_below_300": 0.13015671385489735
+    }
+  ]
+}

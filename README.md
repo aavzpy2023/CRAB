@@ -130,7 +130,8 @@ conda run -n crabenv python -m app.training.s00_run_all --paper --run app/traini
 The second group is separate on purpose: it needs two human FASTA files from Ensembl that training
 never asks for, and it measures models rather than producing the released one. It is what makes
 **Table 2** (the one-line rule baselines), the **fourth column of Table 1** (the logistic-regression
-floor), the **significance test of Section 3.2** and the **per-species dispersion of Section 3.3**.
+floor), the **significance test of Section 3.2**, the **per-species dispersion of Section 3.3** and the
+**performance by sequence length**.
 Add `--dry-run` to either to see the steps and what this machine is missing before anything starts;
 `--run` defaults to the newest finished run.
 
@@ -146,6 +147,11 @@ To read that dispersion by phylum it also needs the lineage of the 35 external s
 `s29_1_external_taxonomy` resolves from Ensembl's species table plus NCBI Taxonomy — from a local
 `rankedlineage.dmp` with `--taxdump`, or with `--online` in one request that carries nothing but the
 taxon ids. Without that table the step still reports both partitions and says the phylum is missing.
+
+Step 30 measures the length of every record, which the table does not carry, by reading the two
+FASTA files once; it caches the result as `table_full_lengths.csv.gz` and checks it row for row
+against the table before attributing any length to a probability. That cache also carries the two
+columns step 29 needs, so one file serves both.
 
 The run of record behind the published numbers is `20261225_0253`; its inputs are archived at
 Zenodo and its configuration, per-fold outputs and figures are in the repository.

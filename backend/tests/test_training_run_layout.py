@@ -319,7 +319,7 @@ def test_the_paper_group_holds_the_steps_that_are_not_in_the_chain(backend):
 
     assert chain & paper == set()
     assert paper == {"s26_baselines", "s27_logistic_baseline", "s28_algorithm_test",
-                     "s29_species_dispersion"}
+                     "s29_species_dispersion", "s30_length_performance"}
 
 
 def test_step_29_is_given_the_label_columns_when_the_complete_table_is_not_here(backend, monkeypatch,
@@ -338,6 +338,18 @@ def test_step_29_is_given_the_label_columns_when_the_complete_table_is_not_here(
 
     (tmp_path / "table_full.csv").touch()  # with the real table there, it is the one the run recorded
     assert s00.step_argv("s29_species_dispersion", 2027, 4, launch) == ["--run", str(launch / "full")]
+
+
+def test_step_30_asks_for_the_fasta_only_when_it_has_no_cached_lengths(backend, monkeypatch, tmp_path):
+    """Reading 4.3 GB of FASTA once is the price of the length table; reading it twice is waste, and
+    a machine that has the cache does not need the FASTA at all."""
+    monkeypatch.setattr(s00, "DATA", tmp_path)
+
+    needs = s00.unmet_needs(["s30_length_performance"], {})
+    assert len(needs) == 2 and all("step 30:" in need for need in needs)
+
+    (tmp_path / "table_full_lengths.csv.gz").touch()
+    assert s00.unmet_needs(["s30_length_performance"], {}) == []
 
 
 def test_step_29_says_in_advance_what_it_has_no_way_of_reading(backend, monkeypatch, tmp_path):
