@@ -2,7 +2,7 @@
   "step": "s24",
   "run": "app/training/runs/20261225_0253",
   "workbook": "app/training/runs/20261225_0253/s24_supplementary_tables/supplementary.xlsx",
-  "bytes": 13936,
+  "bytes": 17609,
   "tables": {
     "S1": {
       "file": "app/training/runs/20261225_0253/balanced_fit/s23_fold_composition/fold_composition.csv",
@@ -62,6 +62,21 @@
         "skipped",
         "seen_in_training"
       ]
+    },
+    "S4": {
+      "file": "app/training/runs/20261225_0253/full/s31_popcorn_comparison/popcorn_threshold_ceiling.csv",
+      "bytes": 3092,
+      "sha256": "96479ff55f9873b0250d33c8abb5809de17998c4228dd3d241764566db01c17e",
+      "rows": 35,
+      "columns": [
+        "species",
+        "n_ncRNA",
+        "n_coding",
+        "f1_own_cutoff",
+        "best_threshold",
+        "f1_at_best_threshold"
+      ]
     }
-  }
+  },
+  "left_out": []
 }
