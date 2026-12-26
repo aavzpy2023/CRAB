@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatProbability } from '../utils/format';
 
 const btnStyle = {
     padding: '6px 12px',
@@ -165,7 +166,7 @@ export const ResultsTable = ({
                                 {getClassification(row.id, row.classification || row.prediction)}
                             </td>
                             <td style={tdStyle}>
-                                {Number(row.probability || 0).toFixed(4)}
+                                {formatProbability(row.probability)}
                             </td>
                         </tr>
                     ))}

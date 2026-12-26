@@ -300,7 +300,7 @@ const TUTORIAL_DATA = {
             <code>0</code>: Identified as a non-coding sequence.
             </li>
             <li style={styles.modalListItem}>
-            <strong>Probability:</strong> The model's probability that the sequence is ncRNA, between 0 and 1. Values above the cutoff (<code>0.4889</code>) are classified as ncRNA (e.g., <code>0.9850</code> is a 98.5% probability of ncRNA).
+            <strong>Probability:</strong> The model's probability that the sequence is ncRNA, between 0 and 1. Values above the cutoff (<code>0.4889</code>) are classified as ncRNA (e.g., <code>0.9850</code> is a 98.5% probability of ncRNA). Values below <code>0.0001</code> are shown in scientific notation, so a confident coding call reads <code>1.91e-12</code> rather than rounding to zero.
             </li>
             </ul>
             </>

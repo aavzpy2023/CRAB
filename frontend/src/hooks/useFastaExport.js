@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { formatProbability } from '../utils/format';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 
@@ -40,7 +41,7 @@ export const useFastaExport = () => {
         return sortByProbDesc(data).map(d => {
             const cleanId = (d.id || '').trim().replace(/^>/, '').split(/\s+/)[0];
             const label = isCoding(d) ? 'coding_protein' : 'ncRNA';
-            const prob = Number(d.probability || 0).toFixed(4);
+            const prob = formatProbability(d.probability);
             return `>${cleanId} prediction=${label} prob=${prob}\n${wrapSequence(d.sequence, 60)}`;
         }).join('\n') + '\n';
     };
@@ -52,7 +53,7 @@ export const useFastaExport = () => {
             .trim()
             .replace(/^>/, '')
             .split(/\s+/)[0];
-            const prob = Number(d.probability || 0).toFixed(4);
+            const prob = formatProbability(d.probability);
             const label = isCoding(d) ? 'coding_protein' : 'ncRNA';
             return `${cleanId},${prob},${label}`;
         });
