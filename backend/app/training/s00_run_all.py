@@ -13,6 +13,7 @@ This is the one command that reproduces the experiment end to end:
    22. draw the methodology figure               (s22_methodology_figure)
     7. score the external set with that model    (s07_validate_external)
    20. draw its F1, seen and unseen species      (s20_seen_unseen_figure)
+   25. measure what it requires of its input      (s25_frame_robustness)
    12. score it with CPAT and CPC2               (s12_compare_tools_cpc2_cpat)
    19. draw the external validation figure       (s19_external_validation_figure)
  14.1. count the Rfam validation set             (s14_1_rfam_benchmark)
@@ -94,6 +95,7 @@ CHAIN = (
     ("22", "draw the methodology figure", "s22_methodology_figure"),
     ("7", "score the external set with that model", "s07_validate_external"),
     ("20", "draw its F1, seen and unseen species", "s20_seen_unseen_figure"),
+    ("25", "measure what it requires of its input", "s25_frame_robustness"),
     ("12", "score it with CPAT and CPC2", "s12_compare_tools_cpc2_cpat"),
     ("19", "draw the external validation figure", "s19_external_validation_figure"),
     ("14.1", "count the Rfam validation set", "s14_1_rfam_benchmark"),
@@ -107,7 +109,7 @@ CHAIN = (
 
 #: Steps that work inside the trained model's own phase folder instead of the launch that holds it.
 READ_FULL = ("s23_fold_composition", "s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
-             "s19_external_validation_figure", "s20_seen_unseen_figure",
+             "s19_external_validation_figure", "s20_seen_unseen_figure", "s25_frame_robustness",
              "s14_1_rfam_benchmark", "s14_validate_rfam", "s21_rfam_error_figure",
              "s10_shap", "s11_shap_figures")
 

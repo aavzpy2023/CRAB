@@ -189,6 +189,10 @@ def artifacts_of(launch: Path) -> Tuple[Artifact, ...]:
                "then the step keeps that table beside its own results instead"),
         remade("s13_transfer_human/human", "folder", "nothing",
                "the human sequence map and both tools' raw output; cpat_out_of_fold.csv likewise"),
+        remade("s25_frame_robustness/tools", "folder", "nothing",
+               "CPAT's model rebuilt for the frame-robustness table and both tools' raw output on the "
+               "transformed sequences. The transformed FASTA themselves are deleted as each condition "
+               "is scored unless --keep-fasta is given, since each is a copy of the external set"),
     )
 
 

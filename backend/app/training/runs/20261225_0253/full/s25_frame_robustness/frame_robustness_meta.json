@@ -1,0 +1,54 @@
+{
+  "model": "app/training/runs/20261225_0253/full/models/xgboost_booster.pkl",
+  "threshold": 0.48886674642562866,
+  "external_dir": "app/training/datasets/ncRNA_top1",
+  "sequences": 143558,
+  "species": 35,
+  "seed": 2027,
+  "conditions": [
+    "as given",
+    "drop 1 nt 5' (both classes)",
+    "drop 2 nt 5' (both classes)",
+    "drop 3 nt 5' (both classes, frame kept)",
+    "add 1 random nt 5' (both classes)",
+    "add 2 random nt 5' (both classes)",
+    "add 3 random nt 5' (both classes, frame kept)",
+    "CDS only: drop 1 nt 5'",
+    "CDS only: add 1 random nt 5'",
+    "CDS only: drop 2 nt 5'",
+    "CDS only: add 2 random nt 5'",
+    "CDS only: prepend 30 random nt 5' (length % 3 = 0)",
+    "CDS only: prepend 60 random nt 5' (length % 3 = 0)",
+    "CDS only: prepend 100 random nt 5' (length % 3 = 1)",
+    "CDS only: prepend 101 random nt 5' (length % 3 = 2)",
+    "CDS only: prepend 102 random nt 5' (length % 3 = 0)",
+    "CDS only: append 100 random nt 3'",
+    "CDS only: 100-nt window, random start",
+    "CDS only: 300-nt window, random start",
+    "CDS only: 1000-nt window, random start",
+    "CDS only: 300-nt window, in-frame start",
+    "both classes: 300-nt window, random start",
+    "both classes: 300-nt window, in-frame start",
+    "reverse complement (both classes)",
+    "CDS only: reverse complement"
+  ],
+  "positive_class": "ncRNA",
+  "refitted": false,
+  "tools": {
+    "CRAB": {
+      "model": "app/training/runs/20261225_0253/full/models/xgboost_booster.pkl",
+      "cutoff": 0.48886674642562866
+    },
+    "CPAT": {
+      "coding": "app/training/runs/20261225_0253/full/s25_frame_robustness/tools/cpat_train_coding.fa",
+      "noncoding": "app/training/runs/20261225_0253/full/s25_frame_robustness/tools/cpat_train_noncoding.fa",
+      "sequences": 60344,
+      "cutoff": 0.411,
+      "cutoff_from": "step 12 of this run, unchanged"
+    },
+    "CPC2": {
+      "model": "as distributed, pre-built",
+      "home": "/home/andreyvz/.local/share/crab-tools/cpc2-src/CPC2_standalone-1.0.1"
+    }
+  }
+}
