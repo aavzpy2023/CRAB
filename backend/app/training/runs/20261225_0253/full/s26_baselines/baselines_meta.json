@@ -1,0 +1,37 @@
+{
+  "sets": {
+    "balanced": 60344,
+    "external": 143558,
+    "human": 449284
+  },
+  "length_cut_nt": 297.0,
+  "length_cut_fitted_on": "balanced",
+  "stop_codons": [
+    "TAA",
+    "TAG",
+    "TGA"
+  ],
+  "internal_excludes_last_codon": true,
+  "positive_class": "ncRNA",
+  "annotation_properties_pct": {
+    "balanced": {
+      "coding_frame_broken_pct": 0.0,
+      "coding_internal_stop_pct": 0.0,
+      "ncrna_frame_broken_pct": 64.97414821688983,
+      "ncrna_internal_stop_pct": 77.71112289539971
+    },
+    "external": {
+      "coding_frame_broken_pct": 0.0,
+      "coding_internal_stop_pct": 0.2673815907059875,
+      "ncrna_frame_broken_pct": 70.37740972033669,
+      "ncrna_internal_stop_pct": 63.91528645126255
+    },
+    "human": {
+      "coding_frame_broken_pct": 5.852526116439612,
+      "coding_internal_stop_pct": 0.10874213452257316,
+      "ncrna_frame_broken_pct": 66.60400787243128,
+      "ncrna_internal_stop_pct": 99.01398289071356
+    }
+  },
+  "fitted": "the length cut only"
+}
