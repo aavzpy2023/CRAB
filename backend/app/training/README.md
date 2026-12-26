@@ -76,6 +76,18 @@ From `backend/`, with the environment above active and the FASTA files in `app/t
 python -m app.training.run          # asks what to do, step by step; works on Windows, macOS and Linux
 ```
 
+**Or run the protocol as its two groups.** The first makes the model and everything that describes
+it; the second makes the tables the manuscript compares it against, over the run the first produced:
+
+```bash
+python -m app.training.s00_run_all                                   # hours
+python -m app.training.s00_run_all --paper --run runs/<launch>       # minutes: steps 26, 27, 28
+```
+
+Steps 26, 27 and 28 are a group of their own because they serve the paper rather than the released
+model, and because step 26 needs the two human FASTA files from Ensembl that training never asks
+for. `--dry-run` prints either group and says what this machine lacks, without starting anything.
+
 Every step also runs on its own, in this order. The numbers are the flow: `s03_1` feeds step 3,
 `s05_1` feeds step 5.
 

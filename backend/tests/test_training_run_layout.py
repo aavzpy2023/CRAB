@@ -91,7 +91,8 @@ def test_the_chain_tells_every_phase_the_same_launch(backend):
     runs = {module: s00.step_argv(module, 2027, 4, launch)
             for _, _, module in s00.CHAIN}
     named = {module: argv[argv.index("--run") + 1] for module, argv in runs.items() if "--run" in argv}
-    for module in s00.READ_FULL:
+    chain = {module for _, _, module in s00.CHAIN}
+    for module in (m for m in s00.READ_FULL if m in chain):
         assert named.pop(module) == str(launch / "full")  # it reads a phase, not the launch
     assert set(named) == {"s04_tune_hyperparameters", "s05_fit_threshold_compare", "s06_train_full", "s17_workflow_figure",
                           "s22_methodology_figure", "s24_supplementary_tables", "s15_artifact_inventory"}
@@ -308,3 +309,38 @@ def test_shap_explains_the_full_model_unless_told_otherwise(backend):
         (run / "models").mkdir()
         (run / "results.csv").touch()
     assert newest_run() == launch / "full"
+
+
+def test_the_paper_group_holds_the_steps_that_are_not_in_the_chain(backend):
+    """The two groups must not overlap: a step in both would be run twice by anyone who runs the
+    chain and then ``--paper``, and step 27 refits a model."""
+    chain = {module for _, _, module in s00.CHAIN}
+    paper = {module for _, _, module in s00.PAPER}
+
+    assert chain & paper == set()
+    assert paper == {"s26_baselines", "s27_logistic_baseline", "s28_algorithm_test"}
+
+
+def test_the_paper_steps_are_told_which_phase_to_read(backend):
+    """Steps 27 and 28 read the balanced phase, not the launch: given the launch they would look
+    for a ``run_config.json`` that is not there and refuse."""
+    launch = launch_dir("20261223_1930")
+    argv = {module: s00.step_argv(module, 2027, 4, launch) for _, _, module in s00.PAPER}
+
+    # Step 26 keeps its tables beside the full-data phase, which is where the run of record has
+    # them; given the launch it would write a second, divergent copy one level up.
+    assert argv["s26_baselines"] == ["--run", str(launch / "full")]
+    for module in s00.BALANCED_PHASE:
+        assert argv[module] == ["--run", str(launch / "balanced_fit")], module
+
+
+def test_the_human_collection_is_declared_as_a_need_of_step_26(backend, monkeypatch, tmp_path):
+    """It is the reason step 26 is outside the chain, so a run that plans it on a machine without
+    those two files has to be told before it starts, not when it gets there."""
+    monkeypatch.setattr(s00, "DATA", tmp_path)
+    needs = s00.unmet_needs(["s26_baselines"], {})
+
+    assert len(needs) == 2
+    assert all("step 26: the human collection" in need for need in needs)
+    assert {"Homo_sapiens.GRCh38.ncrna.fa", "Homo_sapiens.GRCh38.cds.all.fa"} == {
+        Path(need.split(" in ")[1]).name for need in needs}

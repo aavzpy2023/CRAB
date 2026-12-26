@@ -107,11 +107,28 @@ CHAIN = (
     ("15", "inventory the data and the run", "s15_artifact_inventory"),
 )
 
+#: (number, label, module) of the manuscript's own steps, in the order they must run.
+#:
+#: These are not part of producing the model and are deliberately outside ``CHAIN``: step 26 needs
+#: two human FASTA files from Ensembl that the training chain never asks for, and 27 and 28 serve
+#: the paper's comparison rather than the released classifier. They are grouped here all the same,
+#: because the Data Availability Statement promises the script behind every table: without one
+#: command for them, Table 2, Table 1's fourth column and the test of Section 3.2 are reproducible
+#: only by someone who already knows which step makes which.
+PAPER = (
+    ("26", "score the one-line rule baselines", "s26_baselines"),
+    ("27", "fit the logistic-regression baseline", "s27_logistic_baseline"),
+    ("28", "test the algorithm comparison for significance", "s28_algorithm_test"),
+)
+
+#: Steps given the balanced phase of a launch rather than the launch itself.
+BALANCED_PHASE = ("s27_logistic_baseline", "s28_algorithm_test")
+
 #: Steps that work inside the trained model's own phase folder instead of the launch that holds it.
 READ_FULL = ("s23_fold_composition", "s16_taxonomy_figure", "s07_validate_external", "s12_compare_tools_cpc2_cpat",
              "s19_external_validation_figure", "s20_seen_unseen_figure", "s25_frame_robustness",
              "s14_1_rfam_benchmark", "s14_validate_rfam", "s21_rfam_error_figure",
-             "s10_shap", "s11_shap_figures")
+             "s10_shap", "s11_shap_figures", "s26_baselines")
 
 #: Steps that draw, and so need matplotlib; 10 and 11 need ``shap`` as well.
 PLOTTING = ("s16_taxonomy_figure", "s17_workflow_figure", "s22_methodology_figure",
@@ -134,6 +151,18 @@ RFAM_INPUTS = (
     "rfam/benchmark/Rfam_sin_similitud90.fa",
     "rfam/benchmark/resultados_independencia/familias_entrenamiento.csv",
 )
+
+
+def newest_launch() -> Optional[Path]:
+    """The launch folder of the most recent finished run, or ``None``.
+
+    A launch holds its phases, so the newest finished ``balanced_fit`` names it; ``--paper`` needs
+    that phase in particular, since steps 27 and 28 read it.
+    """
+    from app.training.modules.steps import finished_runs
+
+    phases = finished_runs("balanced_fit")
+    return phases[0].parent if phases else None
 
 
 def unmet_needs(modules: list, tools: dict) -> list:
@@ -165,6 +194,10 @@ def unmet_needs(modules: list, tools: dict) -> list:
         needs.append(f"the figure steps: matplotlib ({INSTALL_HINT})")
     if {"s10_shap", "s11_shap_figures"} & planned and not find_spec("shap"):
         needs.append(f"steps 10 and 11: shap ({INSTALL_HINT})")
+    if "s26_baselines" in modules:
+        needs += [f"step 26: the human collection, in {path}"
+                  for path in (DATA / "Homo_sapiens.GRCh38.ncrna.fa", DATA / "Homo_sapiens.GRCh38.cds.all.fa")
+                  if not path.is_file()]
     if "s24_supplementary_tables" in modules and not find_spec("openpyxl"):
         from app.training.s24_supplementary_tables import INSTALL_HINT as PAPER_HINT
 
@@ -196,6 +229,8 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[d
             for name, value in (tools or {}).items():
                 argv += ["--" + name.replace("_", "-"), str(value)]
         return argv
+    if module in BALANCED_PHASE:
+        return ["--run", str(launch / "balanced_fit")]
     if module in ("s17_workflow_figure", "s22_methodology_figure", "s24_supplementary_tables",
                   "s15_artifact_inventory"):
         return ["--run", str(launch)]
@@ -204,8 +239,11 @@ def step_argv(module: str, seed: int, jobs: int, launch: Path, tools: Optional[d
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--until", default=CHAIN[-1][0], choices=[n for n, _, _ in CHAIN],
-                        help="last step to run (default: all of them)")
+    parser.add_argument("--until", default=None, choices=[n for n, _, _ in (*CHAIN, *PAPER)],
+                        help="last step to run (default: all of the group being run)")
+    parser.add_argument("--paper", action="store_true",
+                        help="run the manuscript's steps (26, 27, 28) over a finished run, "
+                             "instead of the training chain; needs --run")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--n-jobs", type=int, default=None)
     parser.add_argument("--run", type=Path, default=None,
@@ -223,15 +261,28 @@ def main(argv=None) -> int:
     check_packages()
     banner(STEP, "the paper's protocol, end to end")
 
+    group = PAPER if args.paper else CHAIN
+    numbers = [n for n, _, _ in group]
+    until = args.until or numbers[-1]
+    if until not in numbers:
+        raise SystemExit(f"   step {until} is not in the {'paper' if args.paper else 'training'} "
+                         f"group; it holds {', '.join(numbers)}.")
+
     jobs = args.n_jobs or default_jobs()
     # Stamped once here, not inside each phase, and the folder itself is only made once something is
     # actually going to run, so --dry-run leaves nothing behind. A caller that must know the folder
     # before the chain starts — a script that scores the trained model afterwards — names it with
     # --run instead of reading it back out of this output.
-    target = args.run or RUNS / stamp()
-    planned = CHAIN[:[n for n, _, _ in CHAIN].index(args.until) + 1]
+    # The paper's steps read a run that already exists; the training chain makes one.
+    if args.paper:
+        target = args.run or newest_launch()
+        if target is None:
+            raise SystemExit("   --paper reads a finished run and there is none here; name it with --run.")
+    else:
+        target = args.run or RUNS / stamp()
+    planned = group[:numbers.index(until) + 1]
     print(f"   seed {args.seed} | {jobs} threads")
-    print(f"   everything of this launch goes under {target}/")
+    print(f"   {'reading the run under' if args.paper else 'everything of this launch goes under'} {target}/")
     for number, label, module in planned:
         print(f"     {number}. {label}  (python -m app.training.{module})")
     from app.training.modules.coding_tools import CPAT_HOME, CPC2_HOME
@@ -261,14 +312,15 @@ def main(argv=None) -> int:
                            "   --until ends the chain before the step that needs it.")
     if not args.yes:
         last = planned[-1]
+        cost = "minutes" if args.paper else "hours; step 6 alone takes hours"
         if not confirm(f"\n   Start it? {len(planned)} steps, ending at step {last[0]} "
-                       f"({last[1]}); step 6 alone takes hours", "no"):
+                       f"({last[1]}); it takes {cost}", "no"):
             print("   Nothing started.")
             return 0
 
     import importlib
 
-    launch = launch_dir(target.name) if target.parent == RUNS else target
+    launch = target if args.paper else (launch_dir(target.name) if target.parent == RUNS else target)
     launch.mkdir(parents=True, exist_ok=True)
     for number, label, module in planned:
         step = importlib.import_module(f"app.training.{module}")
@@ -279,6 +331,9 @@ def main(argv=None) -> int:
                 print(f"\n   STOPPED at step {number} ({label}){where}: it returned {code}. "
                       f"Nothing after it was run.")
                 return code
+    if args.paper:
+        print(f"\n   the manuscript's steps finished. Results in {launch}/")
+        return 0
     print(f"\n   the whole chain finished. Results in {launch}/")
     print(publication_notice(launch))
     return 0

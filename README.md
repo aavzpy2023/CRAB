@@ -115,6 +115,27 @@ for the whole protocol, and starts nothing:
 conda run -n crabenv python -m app.training.s00_run_all --dry-run
 ```
 
+The protocol comes in two groups, and reproducing the paper means running both.
+
+```bash
+# 1. The model: exclusions, balanced sample, hyper-parameter search, the three-way comparison,
+#    the full-data fit, every figure, the external and Rfam validations, the inventory.
+#    Hours, and step 6 alone takes most of them.
+conda run -n crabenv python -m app.training.s00_run_all
+
+# 2. The manuscript's own tables, over the run the first group produced. Minutes.
+conda run -n crabenv python -m app.training.s00_run_all --paper --run app/training/runs/<launch>
+```
+
+The second group is separate on purpose: it needs two human FASTA files from Ensembl that training
+never asks for, and it compares models rather than producing the released one. It is what makes
+**Table 2** (the one-line rule baselines), the **fourth column of Table 1** (the logistic-regression
+floor) and the **significance test of Section 3.2**. Add `--dry-run` to either to see the steps and
+what this machine is missing before anything starts; `--run` defaults to the newest finished run.
+
+The run of record behind the published numbers is `20261225_0253`; its inputs are archived at
+Zenodo and its configuration, per-fold outputs and figures are in the repository.
+
 #### Frontend Setup
 
 ```bash
