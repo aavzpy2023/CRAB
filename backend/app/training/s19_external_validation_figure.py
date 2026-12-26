@@ -50,7 +50,7 @@ MCC_COLOURS = ("#F7F8FC", "#8E9CC9", "#1F3A73")
 HEAT_MM_PER_TOOL = 12.67
 
 ROW_MM = 4.1
-TOP_MM, BOTTOM_MM = 11.0, 19.0
+TOP_MM, BOTTOM_MM = 11.0, 24.0
 
 
 def drawn_tools(table):
@@ -166,16 +166,19 @@ def figure_external(table, out: Path, sources, venue: str) -> Path:
         ax.annotate(letter, (0, 1), xytext=(0, 17), xycoords="axes fraction", textcoords="offset points",
                     weight="bold", fontsize=10)
 
-    f1.legend(loc="upper center", bbox_to_anchor=(0.5, -10 / (n * ROW_MM)), ncols=len(tools),
-              borderaxespad=0,
-              handletextpad=0.1, columnspacing=1.2)
+    # Both keys are anchored to the figure and not to an axes: with four tools the first no longer
+    # fits inside the F1 panel, which the wider heat map narrows, and it ran off the page and into
+    # the second. Two rows at the foot are wide enough whatever the venue's column width.
     notes = [Line2D([], [], marker="o", markersize=2.4, color="black", linestyle="", markeredgewidth=0,
                     label="Species not in the training data")]
     if table["species"].isin(ARCHAEA).any():
         notes.append(Line2D([], [], marker="$†$", markersize=4, color="black", linestyle="",
                             markeredgewidth=0, label="Archaeon"))
-    species.legend(handles=notes, loc="upper left", bbox_to_anchor=(0, -5 / (n * ROW_MM)), borderaxespad=0,
-                   handletextpad=0.1)
+    for handles, columns, foot in ((None, len(tools), 6.0), (notes, len(notes), 1.0)):
+        key = f1.get_legend_handles_labels()[0] if handles is None else handles
+        fig.legend(handles=key, loc="lower left", bbox_to_anchor=(edge / width, foot / height),
+                   bbox_transform=fig.transFigure, ncols=columns, borderaxespad=0,
+                   handletextpad=0.1, columnspacing=1.2, frameon=False)
     scale = fig.add_axes((0, 0, 1, 1))
     place(scale, width - edge - heat + 2, heat - 4, bottom=BOTTOM_MM - 11, high=2.2)
     fig.colorbar(image, cax=scale, orientation="horizontal", ticks=[0, 0.5, 1]).outline.set_visible(False)
