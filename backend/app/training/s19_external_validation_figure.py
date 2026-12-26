@@ -35,7 +35,8 @@ except ModuleNotFoundError as exc:  # most likely launched as a file instead of 
 STEP = "s19"
 
 #: Column order of the heat map, with the colour and marker of each tool: read twice, for grayscale.
-TOOLS = {"CRAB": ("#0072B2", "o"), "CPC2": ("#009E73", "^"), "CPAT": ("#D55E00", "s")}
+TOOLS = {"CRAB": ("#0072B2", "o"), "Popcorn": ("#CC79A7", "D"), "CPC2": ("#009E73", "^"),
+         "CPAT": ("#D55E00", "s")}
 
 #: No input of the run says which external species are not bacteria.
 ARCHAEA = frozenset({"Nitrosopumilus_maritimus"})
@@ -43,11 +44,25 @@ ARCHAEA = frozenset({"Nitrosopumilus_maritimus"})
 #: Light to dark in one hue, so the order survives grayscale.
 MCC_COLOURS = ("#F7F8FC", "#8E9CC9", "#1F3A73")
 
+#: Width of one column of the heat map. At 12.67 mm a cell holds "0.9418" at 7 pt without touching
+#: its neighbour; the figure is sized from this, so adding a tool widens the map instead of
+#: crowding it, at the cost of the F1 panel beside it.
+HEAT_MM_PER_TOOL = 12.67
+
 ROW_MM = 4.1
 TOP_MM, BOTTOM_MM = 11.0, 19.0
 
 
-def load_scores(crab_csv: Path, tools_csv: Path):
+def drawn_tools(table):
+    """The tools this table carries, in the order of ``TOOLS``.
+
+    Popcorn comes from step 31, which needs a checkout this project does not install, so a run
+    without it must still produce the figure with the other three rather than fail.
+    """
+    return {name: style for name, style in TOOLS.items() if f"f1_{name}" in table}
+
+
+def load_scores(crab_csv: Path, tools_csv: Path, popcorn_csv: Path | None = None):
     """One row per species: its counts, whether training saw it, and ``f1_*`` / ``mcc_*`` per tool."""
     import pandas as pd
 
@@ -58,7 +73,10 @@ def load_scores(crab_csv: Path, tools_csv: Path):
     others = pd.read_csv(tools_csv)
     table = crab[key + ["seen_in_training"]].assign(
         seen_in_training=crab["seen_in_training"].astype(bool), f1_CRAB=crab["f1"], mcc_CRAB=crab["mcc"])
-    for tool in (name for name in TOOLS if name != "CRAB"):
+    if popcorn_csv is not None:
+        others = pd.concat([others, pd.read_csv(popcorn_csv)[["tool"] + key + ["f1", "mcc"]]],
+                           ignore_index=True)
+    for tool in (name for name in TOOLS if name != "CRAB" and (others["tool"] == name).any()):
         scores = others.loc[others["tool"] == tool, key + ["f1", "mcc"]]
         differ = set(map(tuple, crab[key].to_numpy())) ^ set(map(tuple, scores[key].to_numpy()))
         if differ:
@@ -70,7 +88,7 @@ def load_scores(crab_csv: Path, tools_csv: Path):
 
 
 def draw_f1(ax, table) -> None:
-    for tool, (colour, marker) in TOOLS.items():
+    for tool, (colour, marker) in drawn_tools(table).items():
         # CPC2 goes on top: where it ties with CPAT, a triangle leaves the square's corners in sight.
         ax.scatter(table[f"f1_{tool}"], table.index, s=17, color=colour, marker=marker, linewidths=0.4,
                    edgecolors="white", label=tool, zorder=4 if tool == "CPC2" else 3, clip_on=False)
@@ -105,14 +123,15 @@ def draw_mcc(ax, table):
     import numpy as np
     from matplotlib.colors import LinearSegmentedColormap
 
-    values = table[[f"mcc_{tool}" for tool in TOOLS]].to_numpy()
+    tools = drawn_tools(table)
+    values = table[[f"mcc_{tool}" for tool in tools]].to_numpy()
     # A negative MCC would be drawn as 0; its number is still printed in the cell.
     image = ax.pcolormesh(values, cmap=LinearSegmentedColormap.from_list("mcc", MCC_COLOURS),
                           vmin=0, vmax=1, edgecolors="white", linewidth=0.5)
     for (y, x), value in np.ndenumerate(values):
         ax.text(x + 0.5, y + 0.77, f"{value:.3f}", ha="center", fontsize=7,
                 color="white" if value > 0.7 else "black")
-    ax.set(xticks=[i + 0.5 for i in range(len(TOOLS))], xticklabels=list(TOOLS), yticks=[])
+    ax.set(xticks=[i + 0.5 for i in range(len(tools))], xticklabels=list(tools), yticks=[])
     ax.tick_params(length=0)
     ax.spines[:].set_visible(False)
     return image
@@ -124,7 +143,8 @@ def figure_external(table, out: Path, sources, venue: str) -> Path:
     n = len(table)
     width = ps.width_mm("double", venue)[0]
     height = TOP_MM + n * ROW_MM + BOTTOM_MM
-    names, heat, edge = 67.0, 38.0, 3.0
+    tools = drawn_tools(table)
+    names, heat, edge = 67.0, HEAT_MM_PER_TOOL * len(tools), 3.0
     fig, (f1, species, mcc) = ps.figure(width="double", height_mm=height, venue=venue, ncols=3, constrained=False)
 
     def place(ax, left, wide, bottom=BOTTOM_MM, high=n * ROW_MM):
@@ -146,7 +166,8 @@ def figure_external(table, out: Path, sources, venue: str) -> Path:
         ax.annotate(letter, (0, 1), xytext=(0, 17), xycoords="axes fraction", textcoords="offset points",
                     weight="bold", fontsize=10)
 
-    f1.legend(loc="upper center", bbox_to_anchor=(0.5, -10 / (n * ROW_MM)), ncols=3, borderaxespad=0,
+    f1.legend(loc="upper center", bbox_to_anchor=(0.5, -10 / (n * ROW_MM)), ncols=len(tools),
+              borderaxespad=0,
               handletextpad=0.1, columnspacing=1.2)
     notes = [Line2D([], [], marker="o", markersize=2.4, color="black", linestyle="", markeredgewidth=0,
                     label="Species not in the training data")]
@@ -186,6 +207,12 @@ def main(argv=None) -> int:
         run = runs[0]
     sources = [need_file(run / "s07_validate_external" / "external_validation.csv", "step 7 writes it"),
                need_file(run / "s12_compare_tools_cpc2_cpat" / "external_comparison.csv", "step 12 writes it")]
+    popcorn = run / "s31_popcorn_comparison" / "popcorn_comparison.csv"
+    if popcorn.is_file():
+        sources.append(popcorn)
+    else:
+        print(f"   no {popcorn.name}: drawing three tools. Run step 31 on a machine with Popcorn\n"
+              "   to include it, and the caption must then not name it.")
     table = load_scores(*sources)
     out = args.out or step_dir(run, __file__)
     out.mkdir(parents=True, exist_ok=True)
@@ -193,8 +220,8 @@ def main(argv=None) -> int:
 
     seen = int(table["seen_in_training"].sum())
     print(f"   {len(table)} species: {seen} in training, {len(table) - seen} not")
-    for tool in TOOLS:
-        print(f"   {tool:>4}: mean F1 {table[f'f1_{tool}'].mean():.4f} | mean MCC {table[f'mcc_{tool}'].mean():.4f}")
+    for tool in drawn_tools(table):
+        print(f"   {tool:>7}: mean F1 {table[f'f1_{tool}'].mean():.4f} | mean MCC {table[f'mcc_{tool}'].mean():.4f}")
     print(f"   {path}  (+ .png, + .prov.json)")
     return 0
 
