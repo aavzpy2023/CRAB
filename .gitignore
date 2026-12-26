@@ -330,5 +330,10 @@ backend/app/training/runs/**/s14_validate_rfam/rfam_scored_sequences.csv
 # locally so the claims in the manuscript can be checked against their sources. Never redistributed.
 backend/app/training/literature_evidence/
 
+# Step 31's working copies: the sequences dealt out per core and Popcorn's raw answers, 282 MB,
+# one of them over GitHub's 100 MB limit. The step rebuilds them, and what the paper quotes is
+# popcorn_comparison.csv beside them.
+backend/app/training/runs/**/s31_popcorn_comparison/work/
+
 # Scratch space at the root for material to look at together and not to publish.
 /target/
