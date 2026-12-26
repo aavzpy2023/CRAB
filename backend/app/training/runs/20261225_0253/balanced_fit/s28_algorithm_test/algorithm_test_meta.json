@@ -1,0 +1,57 @@
+{
+  "step": "s28",
+  "phase": "app/training/runs/20261225_0253/balanced_fit",
+  "metric": "f1",
+  "folds": 5,
+  "models": [
+    "xgboost",
+    "svm",
+    "random_forest",
+    "logistic"
+  ],
+  "n_test_over_n_train": 0.2500002782101335,
+  "fold_sizes": [
+    9650,
+    9642,
+    9643,
+    9650,
+    9691
+  ],
+  "test": "Nadeau and Bengio corrected resampled t-test, two-sided, df = folds - 1",
+  "multiplicity": "Holm-Bonferroni over the 6 pairs of this run",
+  "per_fold": {
+    "xgboost": [
+      0.9879742898610823,
+      0.986014710452709,
+      0.9876722262509064,
+      0.9856360442285832,
+      0.9896949711459192
+    ],
+    "svm": [
+      0.9829668628058222,
+      0.9783033419023136,
+      0.979235197368421,
+      0.9781336618417,
+      0.9830126893164143
+    ],
+    "random_forest": [
+      0.9800664451827242,
+      0.9769709543568464,
+      0.9746926970354303,
+      0.9762249328095928,
+      0.9799503927242662
+    ],
+    "logistic": [
+      0.9523412243195328,
+      0.9473134016307757,
+      0.9373573947313836,
+      0.9400479616306955,
+      0.9444153669004501
+    ]
+  },
+  "sources": [
+    "app/training/runs/20261225_0253/balanced_fit/s23_fold_composition/fold_metrics.csv",
+    "app/training/runs/20261225_0253/balanced_fit/s27_logistic_baseline/logistic_fold_metrics.csv"
+  ],
+  "nothing_refitted": true
+}
