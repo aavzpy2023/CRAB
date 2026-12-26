@@ -164,7 +164,7 @@ async def predict_fasta(request: PredictionRequestDTO):
             header=record.header,
             sequence=record.sequence,
             prediction=pred,
-            probability=round(prob, 4),
+            probability=prob,
             classification=classification
         ))
     
@@ -223,7 +223,9 @@ async def run_inference(
                 "sequence": r.sequence,
                 "prediction": label,
                 "classification": label,
-                "probability": round(p_val, 4)
+                # Never round here: P(ncRNA) runs down to 1e-12 for a confident coding call,
+                # and a rounded 0.0 reads as a failed prediction. The client formats it.
+                "probability": p_val
             })
 
     return {

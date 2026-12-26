@@ -18,11 +18,9 @@ export default function Results({ onReset }) {
   const location = useLocation();
   const navigate = useNavigate();
   const data = location.state?.data || [];
-  const validData = data.filter(item => Number(item.probability) > 0);
-  const hiddenCount = data.length - validData.length;
-  const hasCoding = validData.some(isCodingRecord);
-  const hasNonCoding = validData.some(isNonCodingRecord);
-  const tableHandlers = useTableLogic(validData);
+  const hasCoding = data.some(isCodingRecord);
+  const hasNonCoding = data.some(isNonCodingRecord);
+  const tableHandlers = useTableLogic(data);
   const { exportAll, exportCoding, exportNonCoding } = useFastaExport();
 
   if (!data || data.length === 0) {
@@ -64,32 +62,27 @@ export default function Results({ onReset }) {
           New Analysis
         </button>
         <button 
-          onClick={() => exportAll(validData)} 
-          style={{ ...btnStyle, ...(validData.length === 0 ? disabledBtnStyle : {}) }}
-          disabled={validData.length === 0}
+          onClick={() => exportAll(data)} 
+          style={{ ...btnStyle, ...(data.length === 0 ? disabledBtnStyle : {}) }}
+          disabled={data.length === 0}
         >
           Download All (ZIP)
         </button>
         <button 
-          onClick={() => exportCoding(validData)} 
+          onClick={() => exportCoding(data)} 
           style={{ ...btnStyle, ...(!hasCoding ? disabledBtnStyle : {}) }}
           disabled={!hasCoding}
         >
           Export Coding (ZIP)
         </button>
         <button 
-          onClick={() => exportNonCoding(validData)} 
+          onClick={() => exportNonCoding(data)} 
           style={{ ...btnStyle, ...(!hasNonCoding ? disabledBtnStyle : {}) }}
           disabled={!hasNonCoding}
         >
           Export Non-Coding (ZIP)
         </button>
       </div>
-      {hiddenCount > 0 && (
-        <div style={{ backgroundColor: '#1e293b', borderLeft: '4px solid #f59e0b', padding: '12px', borderRadius: '4px', marginBottom: '16px', color: '#cbd5e1', fontSize: '14px' }}>
-          <strong>Note:</strong> {hiddenCount} sequence{hiddenCount !== 1 ? 's' : ''} did not resemble any organism (probability 0) and {hiddenCount !== 1 ? 'were' : 'was'} hidden.
-        </div>
-      )}
       <ResultsTable 
         data={tableHandlers.paginatedData}
         searchHandlers={{ 

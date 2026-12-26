@@ -83,6 +83,36 @@ def test_the_cutoff_applied_is_the_one_the_model_declares(mock_model):
             "classification"] == "non-coding"
 
 
+def test_a_confident_coding_score_survives_the_response(mock_model):
+    """P(ncRNA) of a confident coding call runs to 1e-12. Rounded to four decimals it
+    became 0.0, which the results page read as a failed prediction and hid, taking the
+    sequence out of the ZIP export as well."""
+    mock_model.predict.return_value = [1.9108356390240555e-12]
+    app.state.model = mock_model
+    app.state.threshold = 0.48886674642562866
+    payload = {"records": [{"header": "seq1", "sequence": "ACGU", "length": 4}]}
+    with patch("main.extract_3mers", return_value=[0.0] * 64), patch("main.xgb") as mock_xgb:
+        mock_xgb.DMatrix.return_value = MagicMock()
+        result = client.post("/api/v1/fasta/predict", json=payload).json()["results"][0]
+    assert result["probability"] > 0
+    assert result["probability"] == pytest.approx(1.9108356390240555e-12)
+    assert result["classification"] == "coding"
+
+
+def test_inference_endpoint_keeps_a_tiny_probability(mock_model):
+    """The same contract on the endpoint the web client calls."""
+    mock_model.predict.return_value = [1.089511533791665e-05]
+    app.state.model = mock_model
+    app.state.threshold = 0.48886674642562866
+    fasta = b">seq1\nACGTACGTAC\n"
+    with patch("main.extract_3mers", return_value=[0.0] * 64), patch("main.xgb") as mock_xgb:
+        mock_xgb.DMatrix.return_value = MagicMock()
+        response = client.post("/api/inference", files={"file": ("s.fasta", fasta)})
+    prediction = response.json()["predictions"][0]
+    assert prediction["probability"] == pytest.approx(1.089511533791665e-05)
+    assert prediction["classification"] == "coding_protein"
+
+
 def test_models_endpoint_reports_each_cutoff():
     body = client.get("/api/v1/models").json()
     assert "Bacteria" in body["models"]
