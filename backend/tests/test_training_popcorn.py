@@ -119,7 +119,8 @@ def test_the_number_of_jobs_does_not_change_the_answer(tmp_path, run, jobs):
 def test_the_step_turns_the_coding_probability_round(tmp_path, run):
     """Popcorn scores how coding a sequence is; the positive class of the paper is ncRNA."""
     home = fake_popcorn(tmp_path / "popcorn")
-    assert main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "2"]) == 0
+    assert main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "2",
+                 "--external-dir", str(tmp_path / "unused")]) == 0
     table = scored(run)
     # Every call is right under this stand-in, so each species scores 1.0 and the AUC is defined.
     assert table.loc["Aquifex_aeolicus", "f1"] == pytest.approx(1.0)
@@ -132,7 +133,8 @@ def test_a_coding_call_on_an_ncrna_is_counted_against_popcorn(tmp_path, run):
     """The direction is checked by making the tool wrong on purpose."""
     wrong = {**ANSWERS, "X000001N": 0.99}  # the ncRNA of Aquifex, called coding
     home = fake_popcorn(tmp_path / "popcorn", answers=wrong)
-    assert main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1"]) == 0
+    assert main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1",
+                 "--external-dir", str(tmp_path / "unused")]) == 0
     table = scored(run)
     assert table.loc["Aquifex_aeolicus", "tp"] == 0 and table.loc["Aquifex_aeolicus", "fn"] == 1
     assert table.loc["Vibrio_cholerae", "f1"] == pytest.approx(1.0)
@@ -140,7 +142,8 @@ def test_a_coding_call_on_an_ncrna_is_counted_against_popcorn(tmp_path, run):
 
 def test_the_record_keeps_which_species_crab_had_seen(tmp_path, run):
     home = fake_popcorn(tmp_path / "popcorn")
-    main(["--run", str(run), "--popcorn-home", str(home)])
+    main(["--run", str(run), "--popcorn-home", str(home),
+          "--external-dir", str(tmp_path / "unused")])
     table = scored(run)
     assert bool(table.loc["Vibrio_cholerae", "crab_seen_in_training"]) is True
     assert bool(table.loc["Aquifex_aeolicus", "crab_seen_in_training"]) is False
@@ -157,15 +160,51 @@ def test_a_sequence_popcorn_did_not_score_stops_the_step(tmp_path, run):
         'for name in names:', 'for name in names[:-1]:')
     (home / "Popcorn.py").write_text(popcorn, encoding="utf-8")
     with pytest.raises(SystemExit, match="Popcorn"):
-        main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1"])
+        main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1",
+                 "--external-dir", str(tmp_path / "unused")])
 
 
-def test_without_step_12_it_says_which_command_to_run(tmp_path):
-    (tmp_path / "s12_compare_tools_cpc2_cpat").mkdir()
-    with pytest.raises(SystemExit, match="s12_compare_tools_cpc2_cpat"):
-        main(["--run", str(tmp_path)])
+def test_the_fasta_is_taken_from_step_12_working_folder_too(tmp_path, run):
+    """Step 12 writes it under tools/, which is where a run that kept it has it."""
+    twelve = run / "s12_compare_tools_cpc2_cpat"
+    (twelve / "tools").mkdir()
+    for name in ("external_sequences.fasta", "external_sequences.csv"):
+        (twelve / name).rename(twelve / "tools" / name)
+    home = fake_popcorn(tmp_path / "popcorn")
+    assert main(["--run", str(run), "--popcorn-home", str(home),
+                 "--external-dir", str(tmp_path / "nothing")]) == 0
+    record = json.loads((run / "s31_popcorn_comparison" / "popcorn_comparison_meta.json").read_text())
+    assert record["sequences"]["source"].endswith("tools")
+
+
+def test_a_missing_fasta_is_rebuilt_with_step_12_own_code(tmp_path, run):
+    """A finished run does not keep step 12's working folder; the comparison must survive that."""
+    twelve = run / "s12_compare_tools_cpc2_cpat"
+    for name in ("external_sequences.fasta", "external_sequences.csv"):
+        (twelve / name).unlink()
+    external = tmp_path / "external"
+    (external / "CDS").mkdir(parents=True)  # the layout s01 defines
+    (external / "Aquifex_aeolicus_vf5.ASM862v1.ncrna.fa").write_text(
+        ">a\nACGTACGTAC\n", encoding="utf-8")
+    (external / "CDS" / "Aquifex_aeolicus_vf5.ASM862v1.cds.all.fa").write_text(
+        ">b\nATGAAACCCGGGTAA\n", encoding="utf-8")
+    home = fake_popcorn(tmp_path / "popcorn", answers={})  # every sequence gets 0.5
+    assert main(["--run", str(run), "--popcorn-home", str(home),
+                 "--external-dir", str(external)]) == 0
+    record = json.loads((run / "s31_popcorn_comparison" / "popcorn_comparison_meta.json").read_text())
+    assert record["sequences"]["source"].startswith("rebuilt")
+    assert record["sequences"]["n"] == 2
+
+
+def test_with_neither_a_fasta_nor_the_species_it_says_so(tmp_path, run):
+    twelve = run / "s12_compare_tools_cpc2_cpat"
+    for name in ("external_sequences.fasta", "external_sequences.csv"):
+        (twelve / name).unlink()
+    with pytest.raises(SystemExit, match="run step 12 first"):
+        main(["--run", str(run), "--external-dir", str(tmp_path / "nowhere")])
 
 
 def test_an_absent_popcorn_names_the_recipe(tmp_path, run):
     with pytest.raises(SystemExit, match="git clone"):
-        main(["--run", str(run), "--popcorn-home", str(tmp_path / "nowhere")])
+        main(["--run", str(run), "--popcorn-home", str(tmp_path / "nowhere"),
+                 "--external-dir", str(tmp_path / "unused")])

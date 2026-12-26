@@ -23,8 +23,10 @@ carries all three:
 Popcorn emits a probability that a sequence is **coding**; the positive class of this paper is
 ncRNA, so the score is turned round once, here, exactly as step 12 does for the other two tools.
 
-Step 12 must have run first: this step reuses the FASTA it wrote, so that the sequences are the
-same file and not merely the same recipe.
+Step 12 should have run first: this step reuses the FASTA it wrote, so that the sequences are the
+same file and not merely the same recipe. Step 12 keeps that file in working space, which a
+finished run does not always hold, so when it is gone the file is built again with step 12's own
+code and the record says which of the two happened.
 
 Run it from ``backend/``::
 
@@ -40,9 +42,9 @@ import pandas as pd
 
 try:
     from app.training.modules.coding_tools import POPCORN_HOME, check_covered, popcorn_scores
-    from app.training.modules.steps import (banner, finished_runs, need_file,
-                                            require_backend_cwd, step_dir)
-    from app.training.s12_compare_tools_cpc2_cpat import metrics_per_species
+    from app.training.modules.steps import (banner, finished_runs, require_backend_cwd, step_dir)
+    from app.training.s12_compare_tools_cpc2_cpat import (EXTERNAL_DIR, external_sequences,
+                                                           metrics_per_species)
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -61,15 +63,28 @@ SEQUENCES = "external_sequences.fasta"
 SEQUENCE_MAP = "external_sequences.csv"
 
 
-def step12_output(run: Path) -> Path:
-    """The folder step 12 wrote, which holds the FASTA the other tools were scored on."""
-    folder = run / "s12_compare_tools_cpc2_cpat"
-    if not (folder / SEQUENCES).is_file():
+def shared_sequences(run: Path, external_dir: Path, work: Path):
+    """The FASTA every tool is scored on: step 12's own, or the same file built again.
+
+    Step 12 writes it under its ``tools/`` working folder, which a finished run does not always
+    keep — the run of record does not. Rebuilding calls step 12's ``external_sequences``, so the
+    records, the filter that admits them and the identifiers are the ones CPAT and CPC2 answered
+    about whichever branch is taken; what differs is only whether the bytes are reused or remade.
+
+    Returns the FASTA, the map back to species, and where it came from, which goes in the record.
+    """
+    for folder in (run / "s12_compare_tools_cpc2_cpat" / "tools",
+                   run / "s12_compare_tools_cpc2_cpat"):
+        if (folder / SEQUENCES).is_file() and (folder / SEQUENCE_MAP).is_file():
+            return folder / SEQUENCES, pd.read_csv(folder / SEQUENCE_MAP), str(folder)
+    if not external_dir.is_dir():
         raise SystemExit(
-            f"{STEP}: {folder / SEQUENCES} is missing. Step 12 writes it, and this step scores\n"
-            "    that same file so the tools are compared on identical sequences. Run:\n"
-            f"    python -m app.training.s12_compare_tools_cpc2_cpat --run {run}")
-    return folder
+            f"{STEP}: step 12 left no {SEQUENCES} under {run / 's12_compare_tools_cpc2_cpat'},\n"
+            f"    and it cannot be rebuilt because {external_dir} is not there either.\n"
+            "    Point --external-dir at the external species, or run step 12 first.")
+    print(f"   step 12 kept no {SEQUENCES}; rebuilding it from {external_dir}")
+    fasta, table = external_sequences(external_dir, work)
+    return fasta, table, "rebuilt from the external species, step 12's own code"
 
 
 def seen_species(run: Path) -> dict:
@@ -89,6 +104,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", type=Path, help="run scored by steps 7 and 12 (default: newest full)")
     parser.add_argument("--out", type=Path, help="where to write (default: <run>/s31_popcorn_comparison)")
+    parser.add_argument("--external-dir", type=Path, default=EXTERNAL_DIR,
+                        help=f"the external species, only read if step 12 kept no FASTA "
+                             f"(default: {EXTERNAL_DIR})")
     parser.add_argument("--popcorn-home", type=Path, default=POPCORN_HOME,
                         help=f"Popcorn's checkout (default: {POPCORN_HOME})")
     parser.add_argument("--python", default="python3", help="the interpreter Popcorn runs under")
@@ -105,14 +123,11 @@ def main(argv=None) -> int:
         if not runs:
             raise SystemExit("no finished full run; name one with --run")
         run = runs[0]
-    source = step12_output(run)
-    fasta = need_file(source / SEQUENCES, "step 12 writes it")
-    table = pd.read_csv(need_file(source / SEQUENCE_MAP, "step 12 writes it"))
     jobs = args.jobs or (os.cpu_count() or 1)
-
     out = args.out or step_dir(run, __file__)
     out.mkdir(parents=True, exist_ok=True)
     work = out / "work"
+    fasta, table, came_from = shared_sequences(run, args.external_dir, work)
     print(f"   scoring {len(table):,} sequences of {fasta} with {TOOL}, {jobs} at a time")
 
     answer = popcorn_scores(fasta, work, args.popcorn_home, args.python, jobs)
@@ -132,7 +147,7 @@ def main(argv=None) -> int:
     (out / "popcorn_comparison_meta.json").write_text(json.dumps({
         "run": str(run),
         "sequences": {"fasta": str(fasta), "n": int(len(table)),
-                      "from_step": "s12_compare_tools_cpc2_cpat"},
+                      "from_step": "s12_compare_tools_cpc2_cpat", "source": came_from},
         "tool": {
             "name": TOOL, "home": str(args.popcorn_home), "version": "1.0",
             "model": "DataFiles/model.all.pickle, as distributed",
