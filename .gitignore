@@ -329,3 +329,6 @@ backend/app/training/runs/**/s14_validate_rfam/rfam_scored_sequences.csv
 # The cited articles themselves, 43 PDFs and 86 MB: they are other publishers' copies, kept
 # locally so the claims in the manuscript can be checked against their sources. Never redistributed.
 backend/app/training/literature_evidence/
+
+# Scratch space at the root for material to look at together and not to publish.
+/target/
