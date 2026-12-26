@@ -123,41 +123,43 @@ missing for the whole protocol, and starts nothing:
 conda run -n crabenv python -m app.training.s00_run_all --dry-run
 ```
 
-The protocol comes in two groups, and reproducing the paper means running both.
+**Reproducing everything takes three commands, in this order.** There is no single one, and the
+reason is given under each: they need different inputs and different tools, so a machine that cannot
+run one can still run the others.
 
 ```bash
-# 1. The model: exclusions, balanced sample, hyper-parameter search, the three-way comparison,
-#    the full-data fit, every figure, the external and Rfam validations, the inventory.
-#    Hours, and step 6 alone takes most of them.
+# 1. The model, and most of the hours: exclusions, balanced sample, hyper-parameter search, the
+#    three-way comparison, the full-data fit, every figure, the external and Rfam validations
+#    (step 12 scores CPAT and CPC2 here), the inventory. Step 6 alone takes most of the time.
 conda run -n crabenv python -m app.training.s00_run_all
 
-# 2. The manuscript's own tables, over the run the first group produced. Minutes.
+# 2. The manuscript's own tables, read off the run the first command produced. Minutes.
 conda run -n crabenv python -m app.training.s00_run_all --paper --run app/training/runs/<launch>
-```
 
-The second group is separate on purpose: it needs two human FASTA files from Ensembl that training
-never asks for, and it measures models rather than producing the released one. It is what makes
-**Table 2** (the one-line rule baselines), the **fourth column of Table 1** (the logistic-regression
-floor), the **significance test of Section 3.2**, the **per-species dispersion of Section 3.3** and the
-**performance by sequence length**.
-Add `--dry-run` to either to see the steps and what this machine is missing before anything starts;
-`--run` defaults to the newest finished run.
-
-Step 31, the comparison against Popcorn, is in neither group, because Popcorn is a checkout this
-project does not install and the second group has to stay runnable on a machine that only holds the
-run. It scores the very FASTA step 12 wrote, so the tools are compared on identical sequences, and
-it splits that file to use every core, since Popcorn itself scores serially:
-
-```bash
+# 3. The comparison against Popcorn, on the sequences step 12 wrote. Minutes with enough cores.
 conda run -n crabenv python -m app.training.s31_popcorn_comparison \
     --run app/training/runs/<launch>/full --jobs 48
 ```
 
-It is run without `-g`: given a genome directory Popcorn reads codon usage and hexamer frequencies
-out of that genome's annotation, which CRAB is never given. The record it writes beside the table
-keeps that, and two limits the numbers have to be read with: Popcorn's noncoding training class
-excludes housekeeping RNAs, which are most of this collection, and its training genera are not
-published, so nothing here shows these species are unseen for it.
+Add `--dry-run` to either of the first two to see the steps and what this machine is missing before
+anything starts; `--run` defaults to the newest finished run.
+
+**Why the second is separate.** It needs two human FASTA files from Ensembl that training never asks
+for, and it measures models rather than producing the released one. It is what makes **Table 2** (the
+one-line rule baselines), the **fourth column of Table 1** (the logistic-regression floor), the
+**significance test of Section 3.2**, the **per-species dispersion of Section 3.3** and the
+**performance by sequence length** (steps 26 to 30).
+
+**Why the third is separate.** Popcorn is a checkout this project does not install, and the second
+command has to stay runnable on a machine that holds the run and nothing else. Step 31 scores the
+very FASTA step 12 wrote, so the tools are compared on identical sequences, and it splits that file
+to use every core, since Popcorn itself scores serially; each sequence is classified independently,
+so the number of jobs changes the runtime and no result. It is run **without `-g`**: given a genome
+directory Popcorn reads codon usage and hexamer frequencies out of that genome's annotation, which
+CRAB is never given. The record written beside its table keeps that, and two limits the numbers have
+to be read with: Popcorn's noncoding training class excludes housekeeping RNAs, which are most of
+this collection, and its training genera are not published, so nothing here shows that these species
+are unseen for it.
 
 Step 29, the per-species one, reads two columns of the complete training table. A machine that only
 checks the paper's numbers need not hold those 5 GB: the columns alone are enough, and the step
