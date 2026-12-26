@@ -63,6 +63,10 @@ class Table(NamedTuple):
     phase: str
     source: str
     kind: str
+    #: Whether the workbook may be built without it. Only a table that comes from a step outside
+    #: s00_run_all's groups is optional, and it must be the last one, so leaving it out never
+    #: renumbers another table.
+    optional: bool = False
 
 
 #: The supplementary tables, in the order the workbook holds them.
@@ -81,12 +85,17 @@ TABLES = (
     Table(3, "S3 External by species", "Performance of CRAB on each species of the external validation set, "
           "at its natural class prevalence",
           "full", "s07_validate_external/external_validation.csv", "external"),
+    Table(4, "S4 Popcorn cutoff ceiling", "How well Popcorn could classify each species of the external "
+          "validation set if its cutoff were chosen on those same sequences, which bounds how much of "
+          "its difference from CRAB is the cutoff rather than the ranking",
+          "full", "s31_popcorn_comparison/popcorn_threshold_ceiling.csv", "ceiling", True),
 )
 
 #: Which step writes each kind of source, named in the error when the file is not there.
 WRITTEN_BY = {
     "folds": "step 23 (python -m app.training.s23_fold_composition --run <launch>/<phase>)",
     "external": "step 7 (python -m app.training.s07_validate_external --run <launch>/full)",
+    "ceiling": "step 31 (python -m app.training.s31_popcorn_comparison --run <launch>/full)",
 }
 
 #: Columns of the contents sheet.
@@ -162,12 +171,27 @@ def check_external(table: Table, frame: pd.DataFrame) -> None:
                          f"Supplementary Table {table.number} would count a species twice")
 
 
+def check_ceiling(table: Table, frame: pd.DataFrame) -> None:
+    """Refuse a ceiling table whose tuned F1 is not a ceiling, which would mean it was mislabelled."""
+    missing = [name for name in ("species", "f1_own_cutoff", "best_threshold", "f1_at_best_threshold")
+               if name not in frame]
+    if missing:
+        raise SystemExit(f"{STEP}: the Popcorn ceiling table has no {', '.join(missing)}; "
+                         f"it was written by an older step 31. Rerun {WRITTEN_BY['ceiling']}.")
+    below = frame[frame["f1_at_best_threshold"] < frame["f1_own_cutoff"] - 1e-9]
+    if not below.empty:
+        raise SystemExit(f"{STEP}: {below['species'].iloc[0]} has a tuned F1 below Popcorn's own, so the "
+                         f"column is not the ceiling Supplementary Table {table.number} says it is")
+
+
 def check(launch: Path, table: Table, frame: pd.DataFrame) -> None:
     """Every check that applies to this kind of table."""
     if table.kind == "folds":
         check_folds(launch, table, frame)
     if table.kind == "external":
         check_external(table, frame)
+    if table.kind == "ceiling":
+        check_ceiling(table, frame)
 
 
 def write_sheet(sheet, table: Table, frame: pd.DataFrame, source: str, sha: str) -> None:
@@ -228,8 +252,15 @@ def build(launch: Path, out: Path) -> dict:
     contents = book.active
     contents.title = "Contents"
 
-    rows, sources = [], {}
+    rows, sources, skipped = [], {}, []
     for table in TABLES:
+        if table.optional and not (launch / table.phase / table.source).is_file():
+            # Step 31 needs Popcorn, which is not a dependency of this project, so a machine without
+            # it still builds the rest. The manuscript must not cite a table this leaves out.
+            print(f"   Supplementary Table S{table.number} is left out: no {table.source}.\n"
+                  f"   Run {WRITTEN_BY[table.kind]} on a machine with Popcorn to include it.")
+            skipped.append(f"S{table.number}")
+            continue
         frame = read_table(launch, table)
         check(launch, table, frame)
         path = launch / table.phase / table.source
@@ -246,7 +277,7 @@ def build(launch: Path, out: Path) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     book.save(out)
     return {"step": STEP, "run": launch.as_posix(), "workbook": out.as_posix(),
-            "bytes": out.stat().st_size, "tables": sources}
+            "bytes": out.stat().st_size, "tables": sources, "left_out": skipped}
 
 
 def main(argv=None) -> int:

@@ -198,6 +198,18 @@ def test_the_stand_in_refuses_a_relative_path():
     assert "relative path" in finished.stderr
 
 
+
+def test_the_cutoff_ceiling_is_written_and_is_never_worse(tmp_path, run):
+    """The ceiling tunes the threshold on these very data, so it cannot fall below the own cutoff."""
+    home = fake_popcorn(tmp_path / "popcorn")
+    assert main(["--run", str(run), "--popcorn-home", str(home),
+                 "--external-dir", str(tmp_path / "unused")]) == 0
+    ceiling = pd.read_csv(run / "s31_popcorn_comparison" / "popcorn_threshold_ceiling.csv")
+    assert list(ceiling["species"]) == sorted(ceiling["species"])
+    assert (ceiling["f1_at_best_threshold"] >= ceiling["f1_own_cutoff"] - 1e-12).all()
+    assert ceiling["best_threshold"].between(0, 1).all()
+
+
 def test_the_v2_pickles_are_preferred_when_they_are_there():
     """Popcorn ships each pickle twice; the newer stack's copy is the one to load."""
     from app.training.modules.coding_tools import popcorn_model

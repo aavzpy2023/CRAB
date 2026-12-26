@@ -40,6 +40,7 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 try:
@@ -48,6 +49,7 @@ try:
     from app.training.modules.steps import (banner, finished_runs, require_backend_cwd, step_dir)
     from app.training.s12_compare_tools_cpc2_cpat import (EXTERNAL_DIR, external_sequences,
                                                            metrics_per_species)
+    from sklearn.metrics import f1_score, precision_recall_curve
 except ModuleNotFoundError as exc:  # most likely launched as a file instead of with -m
     if exc.name != "app":
         raise
@@ -62,6 +64,7 @@ STEP = "s31"
 TOOL = "Popcorn"
 
 #: Where step 12 leaves the sequences every tool is scored on, and the map back to species.
+CEILING = "popcorn_threshold_ceiling.csv"
 SEQUENCES = "external_sequences.fasta"
 SEQUENCE_MAP = "external_sequences.csv"
 
@@ -88,6 +91,36 @@ def shared_sequences(run: Path, external_dir: Path, work: Path):
     print(f"   step 12 kept no {SEQUENCES}; rebuilding it from {external_dir}")
     fasta, table = external_sequences(external_dir, work)
     return fasta, table, "rebuilt from the external species, step 12's own code"
+
+
+def threshold_ceiling(table: pd.DataFrame, ncrna_score: pd.Series, pred: pd.Series) -> pd.DataFrame:
+    """How well Popcorn could do if its cutoff were chosen on these very data, per species.
+
+    Popcorn exposes no cutoff: the label in its output is the model's own call, set by its authors
+    for their domain. Its AUC on this set is close to CRAB's while its F1 is not, so a reviewer may
+    reasonably ask how much of that gap is the cutoff rather than the ranking. This answers it by
+    giving Popcorn the best threshold the data allow, **separately for each species and chosen on
+    the same sequences it is scored on**.
+
+    The result is therefore an optimistic ceiling and **not comparable with any other column of the
+    paper**: CRAB's cutoff came from internal cross-validation, never from the external set, and
+    CPAT's from out-of-fold predictions. It bounds the cutoff's contribution; it does not measure
+    a tool.
+    """
+    rows = []
+    for species, block in table.groupby("species"):
+        y = (block["true_class"] == "ncRNA").to_numpy().astype(int)
+        scores = ncrna_score.loc[block["id"]].to_numpy()
+        own = f1_score(y, pred.loc[block["id"]].to_numpy().astype(int), zero_division=0)
+        precision, recall, cuts = precision_recall_curve(y, scores)
+        f1 = np.divide(2 * precision * recall, precision + recall,
+                       out=np.zeros_like(precision), where=(precision + recall) > 0)
+        best = int(f1.argmax())
+        rows.append({"species": species, "n_ncRNA": int(y.sum()), "n_coding": int((y == 0).sum()),
+                     "f1_own_cutoff": own,
+                     "best_threshold": float(cuts[min(best, len(cuts) - 1)]),
+                     "f1_at_best_threshold": float(f1[best])})
+    return pd.DataFrame(rows).sort_values("species")
 
 
 def model_record(popcorn_home: Path) -> dict:
@@ -161,6 +194,11 @@ def main(argv=None) -> int:
 
     target = out / "popcorn_comparison.csv"
     comparison.to_csv(target, index=False)
+
+    ceiling = threshold_ceiling(table, ncrna_score, called_ncrna)
+    ceiling.to_csv(out / CEILING, index=False)
+    print(f"   cutoff ceiling: mean F1 {ceiling['f1_at_best_threshold'].mean():.4f} at the best "
+          f"per-species threshold, against {ceiling['f1_own_cutoff'].mean():.4f} as distributed")
     (out / "popcorn_comparison_meta.json").write_text(json.dumps({
         "run": str(run),
         "sequences": {"fasta": str(fasta), "n": int(len(table)),

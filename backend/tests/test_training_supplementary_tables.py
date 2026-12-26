@@ -13,6 +13,11 @@ EXTERNAL = {"species": ["Aquifex_aeolicus", "Bacillus_cereus"], "assembly": ["a"
             "seen_in_training": [False, True]}
 
 
+CEILING = {"species": ["Aquifex_aeolicus", "Bacillus_cereus"], "n_ncRNA": [51, 189],
+           "n_coding": [1552, 6001], "f1_own_cutoff": [0.94, 0.8295],
+           "best_threshold": [0.5, 0.42], "f1_at_best_threshold": [0.95, 0.84]}
+
+
 def fold_frame(rows: int = FOLDS) -> pd.DataFrame:
     return pd.DataFrame([{"fold": i, "n_species": 137, "n_species_both_classes": 135, "n_ncRNA": 4824,
                           "n_coding": 680115, "n_sequences": 684939, "largest_species": 77589,
@@ -21,7 +26,7 @@ def fold_frame(rows: int = FOLDS) -> pd.DataFrame:
 
 @pytest.fixture
 def launch(tmp_path):
-    """A launch folder holding exactly what the three declared tables are read from."""
+    """A launch folder holding exactly what the declared tables are read from."""
     folder = tmp_path / "20261225_0253"
     for phase in ("full", "balanced_fit"):
         (folder / phase).mkdir(parents=True)
@@ -32,6 +37,9 @@ def launch(tmp_path):
     step = folder / "full" / "s07_validate_external"
     step.mkdir()
     pd.DataFrame(EXTERNAL).to_csv(step / "external_validation.csv", index=False)
+    step = folder / "full" / "s31_popcorn_comparison"
+    step.mkdir()
+    pd.DataFrame(CEILING).to_csv(step / "popcorn_threshold_ceiling.csv", index=False)
     return folder
 
 
@@ -124,3 +132,24 @@ def test_the_contents_sheet_lists_one_row_per_table(launch, tmp_path):
     assert contents.max_row == 4 + len(TABLES)
     assert [contents.cell(row=5 + i, column=1).value for i in range(len(TABLES))] == \
         [f"S{table.number}" for table in TABLES]
+
+
+def test_an_optional_table_is_left_out_without_renumbering_the_others(launch, tmp_path, capsys):
+    """Step 31 needs Popcorn, which is not a dependency, so the workbook must build without it."""
+    (launch / "full" / "s31_popcorn_comparison" / "popcorn_threshold_ceiling.csv").unlink()
+    meta = build(launch, tmp_path / "supplementary.xlsx")
+    optional = [f"S{table.number}" for table in TABLES if table.optional]
+    assert meta["left_out"] == optional
+    assert list(meta["tables"]) == [f"S{table.number}" for table in TABLES if not table.optional]
+    assert "Popcorn" in capsys.readouterr().out
+    assert sheets(tmp_path / "supplementary.xlsx").sheetnames == \
+        ["Contents"] + [table.sheet for table in TABLES if not table.optional]
+
+
+def test_a_ceiling_below_the_own_cutoff_is_refused(launch, tmp_path):
+    """Mislabelled: a threshold tuned on the data cannot do worse than the fixed one."""
+    broken = dict(CEILING) | {"f1_at_best_threshold": [0.1, 0.84]}
+    pd.DataFrame(broken).to_csv(
+        launch / "full" / "s31_popcorn_comparison" / "popcorn_threshold_ceiling.csv", index=False)
+    with pytest.raises(SystemExit, match="not the ceiling"):
+        build(launch, tmp_path / "supplementary.xlsx")
