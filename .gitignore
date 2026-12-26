@@ -322,3 +322,6 @@ backend/app/training/runs/**/human/
 # Step 14's per-sequence scores: 65,266 rows and 5 MB, rebuilt by rerunning the step against the
 # same model. The tracked file is rfam_validation.csv, which is what the paper quotes.
 backend/app/training/runs/**/s14_validate_rfam/rfam_scored_sequences.csv
+
+# Built for the Zenodo record; rebuilt by packing datasets/, never versioned.
+/zenodo_deposit/
