@@ -228,9 +228,18 @@ def _drawing_script() -> Path | None:
     return None
 
 
+#: Nothing was passed, as against a commit that was looked up and is genuinely unknown.
+_UNSET = object()
+
+
 def provenance(path: Path, data: list[str | Path], rows: str | None, seed: int | None,
-               extra: dict | None, size: dict | None) -> dict:
-    """The record written beside a figure. Missing input files are recorded as missing."""
+               extra: dict | None, size: dict | None, *, commit: object = _UNSET) -> dict:
+    """The record written beside a figure. Missing input files are recorded as missing.
+
+    commit: read before the figure was written. Rewriting a figure the repository already tracks
+    makes the tree dirty against the figure itself, so looking the commit up here would describe
+    the output rather than the code that drew it.
+    """
     script = _drawing_script()
     inputs = []
     for item in data:
@@ -250,7 +259,8 @@ def provenance(path: Path, data: list[str | Path], rows: str | None, seed: int |
         # The commit can only name the code when the figure was drawn from a committed tree, which is
         # rarely the case; the digest of the script itself always can.
         "script_sha256": _sha256(script) if script and script.is_file() else None,
-        "git_commit": _git_commit(script.parent if script else Path.cwd()),
+        "git_commit": (_git_commit(script.parent if script else Path.cwd())
+                       if commit is _UNSET else commit),
         "inputs": inputs,
         "rows": rows,
         "seed": seed,
@@ -278,6 +288,10 @@ def save(fig, path: str | Path, *, data: list[str | Path] | None = None,
     itself; it is not nested twice.
     """
     path = Path(path)
+    # Before any file is written: a figure the repository already tracks would otherwise appear in
+    # git status the moment it is rewritten, and stamp its own record '-dirty'.
+    drawn_by = _drawing_script()
+    commit = _git_commit(drawn_by.parent if drawn_by else Path.cwd())
     size = getattr(fig, "_paper_style", None)
     venue = (size or {}).get("venue")
     if venue and venue != "default" and path.parent.name != venue:
@@ -297,6 +311,6 @@ def save(fig, path: str | Path, *, data: list[str | Path] | None = None,
         w, h = fig.get_size_inches()
         size = {"width_mm": round(float(w) / MM, 2), "height_mm": round(float(h) / MM, 2),
                 "venue": None, "note": "figure was not opened with paper_style.figure"}
-    record = provenance(path, list(data or []), rows, seed, extra, size)
+    record = provenance(path, list(data or []), rows, seed, extra, size, commit=commit)
     path.with_suffix(".prov.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return path

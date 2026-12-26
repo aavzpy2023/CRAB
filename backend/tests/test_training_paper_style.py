@@ -3,6 +3,7 @@
 Both facts were wrong in the run of 2026-12-24: every chained figure recorded ``s00_run_all`` as its
 script, and the suffix fired on the run folder the chain had just written, so it never cleared.
 """
+import json
 import subprocess
 from pathlib import Path
 
@@ -36,6 +37,40 @@ def test_the_run_folder_the_chain_writes_does_not_make_the_tree_dirty(repo):
 def test_an_edited_script_does_make_it_dirty(repo):
     (repo / "step.py").write_text("x = 2\n")
     assert ps._git_commit(repo).endswith("-dirty")
+
+
+def test_rewriting_a_tracked_figure_makes_the_tree_dirty(repo):
+    """Which is why ``save`` reads the commit before it writes: once a figure is in the repository,
+    redrawing it would otherwise make its own record say the code was uncommitted."""
+    (repo / "fig.pdf").write_bytes(b"%PDF-one")
+    git(repo, "add", "fig.pdf")
+    git(repo, "commit", "-qm", "the figure")
+    assert len(ps._git_commit(repo)) == 40
+    (repo / "fig.pdf").write_bytes(b"%PDF-two")
+    assert ps._git_commit(repo).endswith("-dirty")
+
+
+def test_save_reads_the_commit_before_writing_the_figure(tmp_path, monkeypatch):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    out = tmp_path / "fig.pdf"
+    existed = []
+    monkeypatch.setattr(ps, "_git_commit", lambda start: existed.append(out.exists()) or "c" * 40)
+    fig, _ = ps.figure()
+    try:
+        ps.save(fig, out, also=["png"])
+    finally:
+        plt.close(fig)
+    assert existed == [False], "the commit was read after the figure had been written"
+    assert json.loads(out.with_suffix(".prov.json").read_text())["git_commit"] == "c" * 40
+
+
+def test_a_commit_passed_as_none_is_kept(tmp_path):
+    """None means 'looked up and there is no repository', and must not trigger a second lookup."""
+    record = ps.provenance(tmp_path / "f.pdf", [], None, None, None, None, commit=None)
+    assert record["git_commit"] is None
 
 
 def test_the_record_names_the_caller_not_the_entry_point(tmp_path):
