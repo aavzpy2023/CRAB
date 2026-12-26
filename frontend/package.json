@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "vitest run --environment jsdom"
   },
   "dependencies": {
     "file-saver": "^2.0.5",

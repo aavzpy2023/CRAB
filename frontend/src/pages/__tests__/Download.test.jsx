@@ -9,12 +9,12 @@ describe('Download Page Fractality', () => {
         
         // Assert Standalone CLI link
         const cliLink = screen.getByRole('link', { name: /Download CLI/i });
-        expect(cliLink).toHaveAttribute('href', '/standalone.zip');
-        expect(cliLink).toHaveAttribute('download', 'standalone.zip');
+        expect(cliLink.getAttribute('href')).toBe('/standalone.zip');
+        expect(cliLink.getAttribute('download')).toBe('standalone.zip');
 
         // Assert Sample Datasets link
         const samplesLink = screen.getByRole('link', { name: /Download Sample Data/i });
-        expect(samplesLink).toHaveAttribute('href', '/samples.zip');
-        expect(samplesLink).toHaveAttribute('download', 'samples.zip');
+        expect(samplesLink.getAttribute('href')).toBe('/samples.zip');
+        expect(samplesLink.getAttribute('download')).toBe('samples.zip');
     });
 });
