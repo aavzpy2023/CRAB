@@ -1,0 +1,171 @@
+"""Step 31: Popcorn on the external set, and the splitting that lets a serial tool use many cores.
+
+Popcorn is not installed by this project and is not a dependency, so every test here runs a stand-in
+that reproduces its documented interface: ``-f`` in, ``-o`` out, and a tab-separated table of
+``Sequence ID``, ``Coding Probability`` and ``Prediction`` with the identifier padded.
+"""
+import json
+import textwrap
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from app.training.modules.coding_tools import parse_popcorn, popcorn_scores, split_fasta
+from app.training.s31_popcorn_comparison import main
+
+#: Two species, each with one ncRNA and one coding sequence. The identifiers are step 12's.
+SEQUENCES = {
+    "X000001N": ("Aquifex_aeolicus", "ncRNA", "ACGTACGTAC"),
+    "X000002C": ("Aquifex_aeolicus", "coding_protein", "ATGAAACCCGGGTAA"),
+    "X000003N": ("Vibrio_cholerae", "ncRNA", "TTTTACGTAC"),
+    "X000004C": ("Vibrio_cholerae", "coding_protein", "ATGCCCAAAGGGTAA"),
+}
+
+#: What the stand-in answers: coding probability per identifier. The ncRNA ones are low, so the
+#: step's inversion (ncRNA score = 1 - coding probability) has a direction to get wrong.
+ANSWERS = {"X000001N": 0.10, "X000002C": 0.90, "X000003N": 0.20, "X000004C": 0.80}
+
+
+def fake_popcorn(home: Path, answers=None, pad: int = 11) -> Path:
+    """A stand-in for Popcorn.py with its flags, its padding and its output columns."""
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "DataFiles").mkdir(exist_ok=True)
+    for shipped in ("model.all.pickle", "genome.all.pickle"):
+        (home / "DataFiles" / shipped).write_bytes(b"not a real pickle")
+    table = json.dumps(dict(answers if answers is not None else ANSWERS))
+    (home / "Popcorn.py").write_text(textwrap.dedent(f'''
+        import sys
+        ANSWERS = {table}
+        PAD = {pad}
+        flags = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+        names = []
+        for line in open(flags["-f"]):
+            if line.startswith(">"):
+                names.append(line[1:].strip())
+        with open(flags["-o"], "w") as out:
+            out.write("Sequence ID\\tCoding Probability\\tPrediction\\n")
+            for name in names:
+                probability = ANSWERS.get(name, 0.5)
+                label = "CODING" if probability >= 0.5 else "NONCODING"
+                out.write(name.ljust(PAD) + "\\t" + str(probability) + "\\t" + label + "\\n")
+        print("Popcorn finished")
+    ''').lstrip(), encoding="utf-8")
+    return home
+
+
+@pytest.fixture
+def run(tmp_path):
+    """A run folder carrying what step 12 and step 7 leave behind."""
+    twelve = tmp_path / "s12_compare_tools_cpc2_cpat"
+    twelve.mkdir(parents=True)
+    fasta = "".join(f">{name}\n{row[2]}\n" for name, row in SEQUENCES.items())
+    (twelve / "external_sequences.fasta").write_text(fasta, encoding="utf-8")
+    pd.DataFrame([{"id": name, "species": row[0], "true_class": row[1]}
+                  for name, row in SEQUENCES.items()]).to_csv(
+        twelve / "external_sequences.csv", index=False)
+    seven = tmp_path / "s07_validate_external"
+    seven.mkdir()
+    pd.DataFrame([{"species": "Aquifex_aeolicus", "seen_in_training": False},
+                  {"species": "Vibrio_cholerae", "seen_in_training": True}]).to_csv(
+        seven / "external_validation.csv", index=False)
+    return tmp_path
+
+
+def scored(run) -> pd.DataFrame:
+    return pd.read_csv(run / "s31_popcorn_comparison" / "popcorn_comparison.csv").set_index("species")
+
+
+def test_every_record_survives_the_split(tmp_path):
+    fasta = tmp_path / "many.fasta"
+    fasta.write_text("".join(f">S{n}\nACGT{n}\n" for n in range(7)), encoding="utf-8")
+    pieces = split_fasta(fasta, 3, tmp_path / "parts")
+    assert len(pieces) == 3
+    names = [line for piece in pieces for line in piece.read_text().splitlines()
+             if line.startswith(">")]
+    assert sorted(names) == sorted(f">S{n}" for n in range(7))
+    for piece in pieces:  # no record is cut in half
+        lines = piece.read_text().splitlines()
+        assert len(lines) % 2 == 0 and all(lines[i].startswith(">") for i in range(0, len(lines), 2))
+
+
+def test_more_parts_than_records_writes_no_empty_part(tmp_path):
+    fasta = tmp_path / "few.fasta"
+    fasta.write_text(">A\nACGT\n>B\nTTTT\n", encoding="utf-8")
+    pieces = split_fasta(fasta, 48, tmp_path / "parts")
+    assert len(pieces) == 2 and all(piece.read_text().strip() for piece in pieces)
+
+
+def test_the_padded_identifier_and_the_header_are_read_back(tmp_path):
+    out = tmp_path / "popcorn.tsv"
+    out.write_text("Sequence ID\tCoding Probability\tPrediction\n"
+                   "X000001N   \t0.1234\tNONCODING\n"
+                   "Warning: sequence X000002C does not appear to be a valid genomic sequence\n"
+                   "X000002C   \t0.9\tCODING\n", encoding="utf-8")
+    table = parse_popcorn(out)
+    assert list(table.index) == ["X000001N", "X000002C"]
+    assert table.loc["X000001N", "coding_probability"] == pytest.approx(0.1234)
+    assert table.loc["X000002C", "label"] == "CODING"
+
+
+@pytest.mark.parametrize("jobs", [1, 4])
+def test_the_number_of_jobs_does_not_change_the_answer(tmp_path, run, jobs):
+    home = fake_popcorn(tmp_path / "popcorn")
+    answer = popcorn_scores(run / "s12_compare_tools_cpc2_cpat" / "external_sequences.fasta",
+                            tmp_path / f"work{jobs}", home, "python3", jobs)
+    assert dict(answer["coding_probability"].round(4)) == ANSWERS
+
+
+def test_the_step_turns_the_coding_probability_round(tmp_path, run):
+    """Popcorn scores how coding a sequence is; the positive class of the paper is ncRNA."""
+    home = fake_popcorn(tmp_path / "popcorn")
+    assert main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "2"]) == 0
+    table = scored(run)
+    # Every call is right under this stand-in, so each species scores 1.0 and the AUC is defined.
+    assert table.loc["Aquifex_aeolicus", "f1"] == pytest.approx(1.0)
+    assert table.loc["Aquifex_aeolicus", "auc"] == pytest.approx(1.0)
+    assert table.loc["Aquifex_aeolicus", "tp"] == 1 and table.loc["Aquifex_aeolicus", "fp"] == 0
+    assert set(table["tool"]) == {"Popcorn"}
+
+
+def test_a_coding_call_on_an_ncrna_is_counted_against_popcorn(tmp_path, run):
+    """The direction is checked by making the tool wrong on purpose."""
+    wrong = {**ANSWERS, "X000001N": 0.99}  # the ncRNA of Aquifex, called coding
+    home = fake_popcorn(tmp_path / "popcorn", answers=wrong)
+    assert main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1"]) == 0
+    table = scored(run)
+    assert table.loc["Aquifex_aeolicus", "tp"] == 0 and table.loc["Aquifex_aeolicus", "fn"] == 1
+    assert table.loc["Vibrio_cholerae", "f1"] == pytest.approx(1.0)
+
+
+def test_the_record_keeps_which_species_crab_had_seen(tmp_path, run):
+    home = fake_popcorn(tmp_path / "popcorn")
+    main(["--run", str(run), "--popcorn-home", str(home)])
+    table = scored(run)
+    assert bool(table.loc["Vibrio_cholerae", "crab_seen_in_training"]) is True
+    assert bool(table.loc["Aquifex_aeolicus", "crab_seen_in_training"]) is False
+    record = json.loads((run / "s31_popcorn_comparison" / "popcorn_comparison_meta.json").read_text())
+    assert record["tool"]["genome"] is None, "a genome would give Popcorn what CRAB never sees"
+    assert "housekeeping" in record["caveats"]["noncoding_class"]
+    assert record["caveats"]["seen_in_training"].startswith("describes CRAB")
+
+
+def test_a_sequence_popcorn_did_not_score_stops_the_step(tmp_path, run):
+    """A silent gap would quietly drop sequences from one tool's column and not the others'."""
+    home = fake_popcorn(tmp_path / "popcorn")
+    popcorn = (home / "Popcorn.py").read_text().replace(
+        'for name in names:', 'for name in names[:-1]:')
+    (home / "Popcorn.py").write_text(popcorn, encoding="utf-8")
+    with pytest.raises(SystemExit, match="Popcorn"):
+        main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1"])
+
+
+def test_without_step_12_it_says_which_command_to_run(tmp_path):
+    (tmp_path / "s12_compare_tools_cpc2_cpat").mkdir()
+    with pytest.raises(SystemExit, match="s12_compare_tools_cpc2_cpat"):
+        main(["--run", str(tmp_path)])
+
+
+def test_an_absent_popcorn_names_the_recipe(tmp_path, run):
+    with pytest.raises(SystemExit, match="git clone"):
+        main(["--run", str(run), "--popcorn-home", str(tmp_path / "nowhere")])

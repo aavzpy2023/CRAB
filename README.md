@@ -108,8 +108,16 @@ cd CPC2_standalone-1.0.1/libs/libsvm && tar xzf libsvm-3.18.tar.gz
 cd libsvm-3.18 && make clean && make
 ```
 
-Both are then found without further settings. From `backend/`, this says whether anything is missing
-for the whole protocol, and starts nothing:
+Popcorn, which step 31 compares against, is a checkout rather than a package and ships its own
+model; it is optional and nothing else needs it:
+
+```bash
+mkdir -p ~/crab-tools && cd ~/crab-tools
+git clone https://github.com/btjaden/Popcorn.git
+```
+
+All three are then found without further settings. From `backend/`, this says whether anything is
+missing for the whole protocol, and starts nothing:
 
 ```bash
 conda run -n crabenv python -m app.training.s00_run_all --dry-run
@@ -134,6 +142,22 @@ floor), the **significance test of Section 3.2**, the **per-species dispersion o
 **performance by sequence length**.
 Add `--dry-run` to either to see the steps and what this machine is missing before anything starts;
 `--run` defaults to the newest finished run.
+
+Step 31, the comparison against Popcorn, is in neither group, because Popcorn is a checkout this
+project does not install and the second group has to stay runnable on a machine that only holds the
+run. It scores the very FASTA step 12 wrote, so the tools are compared on identical sequences, and
+it splits that file to use every core, since Popcorn itself scores serially:
+
+```bash
+conda run -n crabenv python -m app.training.s31_popcorn_comparison \
+    --run app/training/runs/<launch>/full --jobs 48
+```
+
+It is run without `-g`: given a genome directory Popcorn reads codon usage and hexamer frequencies
+out of that genome's annotation, which CRAB is never given. The record it writes beside the table
+keeps that, and two limits the numbers have to be read with: Popcorn's noncoding training class
+excludes housekeeping RNAs, which are most of this collection, and its training genera are not
+published, so nothing here shows these species are unseen for it.
 
 Step 29, the per-species one, reads two columns of the complete training table. A machine that only
 checks the paper's numbers need not hold those 5 GB: the columns alone are enough, and the step

@@ -1,15 +1,17 @@
-"""CPAT and CPC2 as external programs: finding them, running them, reading what they leave behind.
+"""CPAT, CPC2 and Popcorn as external programs: finding them, running them, reading their output.
 
-Shared by the steps that compare CRAB against the two published tools — step 12 on the bacterial
-external set, step 13 on the human set. It lives here, and not in either step, because the paper's
-comparison is only honest if both steps obtain each tool's score the same way: the identifiers, the
-no-ORF convention and the cutoff rule are part of what is being compared, so they cannot be spelled
-twice. Neither tool is a dependency of this project; both are looked for and reported as missing.
+Shared by the steps that compare CRAB against the published tools — step 12 on the bacterial
+external set, step 13 on the human set, step 31 on Popcorn. It lives here, and not in either step,
+because the paper's comparison is only honest if every step obtains each tool's score the same way:
+the identifiers, the no-ORF convention and the cutoff rule are part of what is being compared, so
+they cannot be spelled twice. None of the tools is a dependency of this project; each is looked for
+and reported as missing.
 """
 import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -25,6 +27,21 @@ CPC2_RECIPE = """\
          curl -L https://github.com/gao-lab/CPC2_standalone/archive/refs/tags/v1.0.1.tar.gz | tar xz
          cd CPC2_standalone-1.0.1/libs/libsvm && tar xzf libsvm-3.18.tar.gz
          cd libsvm-3.18 && make clean && make"""
+
+
+POPCORN_RECIPE = """\
+         mkdir -p ~/crab-tools && cd ~/crab-tools
+         git clone https://github.com/btjaden/Popcorn.git
+         # its model ships with the repository, under Popcorn/DataFiles/"""
+
+
+def find_popcorn(folders: Sequence[Path] = TOOL_FOLDERS) -> Path:
+    """Popcorn's checkout, in one of ``folders`` or one level below; else where it should go."""
+    for folder in folders:
+        for script in (*sorted(folder.glob("Popcorn.py")), *sorted(folder.glob("*/Popcorn.py")),
+                       *sorted(folder.glob("*/*/Popcorn.py"))):
+            return script.parent
+    return folders[0] / "Popcorn"
 
 
 def find_cpat(folders: Sequence[Path] = TOOL_FOLDERS) -> Path:
@@ -52,6 +69,7 @@ def find_cpc2(folders: Sequence[Path] = TOOL_FOLDERS) -> Path:
 #: CPAT is a Python package of its own that also needs R, and CPC2 a release whose libsvm is compiled.
 CPAT_HOME = find_cpat()
 CPC2_HOME = find_cpc2()
+POPCORN_HOME = find_popcorn()
 
 
 def generated_id(index: int, is_ncrna: bool) -> str:
@@ -90,12 +108,19 @@ def missing_tools(cpat_home: Path, cpc2_home: Path, cpc2_python: str) -> List[st
     return missing
 
 
-def run(command: List[str], cwd: Optional[Path] = None, env: Optional[Dict] = None) -> None:
-    """Run one of the tools, and let its own message through when it fails."""
-    print(f"   $ {' '.join(str(part) for part in command)}")
+def run(command: List[str], cwd: Optional[Path] = None, env: Optional[Dict] = None,
+        quiet: bool = False) -> None:
+    """Run one of the tools, and let its own message through when it fails.
+
+    quiet: do not echo the command. For the parts of a split input, where one line per part would
+    bury the rest of the log; the failure still carries the command that produced it.
+    """
+    if not quiet:
+        print(f"   $ {' '.join(str(part) for part in command)}")
     result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
     if result.returncode != 0:
-        raise SystemExit(f"coding tools: {command[0]} failed ({result.returncode})\n{result.stderr[-2000:]}")
+        where = ' '.join(str(part) for part in command) if quiet else command[0]
+        raise SystemExit(f"coding tools: {where} failed ({result.returncode})\n{result.stderr[-2000:]}")
 
 
 def cpat_environment(cpat_home: Path) -> Dict:
@@ -183,6 +208,91 @@ def cpc2_scores(fasta: Path, out_prefix: Path, cpc2_home: Path, python: str) -> 
     table = pd.read_csv(f"{out_prefix}.txt", sep="\t")
     table = table.rename(columns={table.columns[0]: "id"})
     return table.set_index(table["id"].astype(str))[["coding_probability", "label"]]
+
+
+def split_fasta(fasta: Path, parts: int, out_dir: Path) -> List[Path]:
+    """``fasta`` as at most ``parts`` files of whole records, for a tool that scores serially.
+
+    Records are dealt out in order, so every part holds complete sequences and the union is the
+    input. Empty parts are not written, which is what makes a file of three records with ``parts``
+    of 48 produce three commands rather than 45 empty ones.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    text = fasta.read_text(encoding="utf-8")
+    records = [block for block in text.split(">") if block.strip()]
+    parts = max(1, min(parts, len(records))) if records else 1
+    chunks: List[List[str]] = [[] for _ in range(parts)]
+    for position, record in enumerate(records):
+        chunks[position % parts].append(record)
+    written = []
+    for number, chunk in enumerate(chunks):
+        if not chunk:
+            continue
+        piece = out_dir / f"{fasta.stem}.part{number:03d}.fa"
+        piece.write_text("".join(f">{record}" for record in chunk), encoding="utf-8")
+        written.append(piece)
+    return written
+
+
+def parse_popcorn(path: Path) -> pd.DataFrame:
+    """One Popcorn output file: coding probability and its own label, per identifier.
+
+    Popcorn pads the identifier to a fixed width and writes ``Sequence ID``, ``Coding Probability``
+    and ``Prediction`` separated by tabs. Lines it emits about sequences it considers malformed go
+    to its standard output, not here, so anything without three fields is not a result.
+    """
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        fields = [field.strip() for field in line.split("\t")]
+        if len(fields) != 3 or fields[0] in ("", "Sequence ID"):
+            continue
+        try:
+            probability = float(fields[1])
+        except ValueError:  # the header of a part, or a line of prose
+            continue
+        rows.append({"id": fields[0], "coding_probability": probability, "label": fields[2]})
+    table = pd.DataFrame(rows, columns=["id", "coding_probability", "label"])
+    return table.set_index(table["id"].astype(str))[["coding_probability", "label"]]
+
+
+def popcorn_scores(fasta: Path, work: Path, popcorn_home: Path, python: str,
+                   jobs: int = 1) -> pd.DataFrame:
+    """Popcorn's coding probability and its own label, per identifier.
+
+    Applied as distributed and **without** ``-g``. With a genome directory Popcorn derives codon
+    usage and hexamer frequencies from that genome's own annotation, which is information CRAB is
+    never given, so scoring on the sequence alone is what makes the two comparable; it is also the
+    case Popcorn's own page describes for a sequence of unknown origin.
+
+    Popcorn scores in a serial loop, so the file is split and the parts are run side by side. Each
+    sequence is classified independently of the others, so the number of jobs changes how long the
+    run takes and nothing else.
+    """
+    script = popcorn_home / "Popcorn.py"
+    if not script.is_file():
+        raise SystemExit(f"coding tools: Popcorn not found at {script}. To install it:\n{POPCORN_RECIPE}")
+    model = popcorn_home / "DataFiles" / "model.all.pickle"
+    stats = popcorn_home / "DataFiles" / "genome.all.pickle"
+    for needed in (model, stats):
+        if not needed.is_file():
+            raise SystemExit(f"coding tools: Popcorn's {needed.name} is missing from {needed.parent}")
+    pieces = split_fasta(fasta.resolve(), jobs, work / "popcorn_parts")
+    print(f"   Popcorn: {len(pieces)} part(s) of {fasta.name}, run side by side")
+    outputs = [piece.with_suffix(".out.tsv") for piece in pieces]
+    # -m and -z are passed although they are the defaults: Popcorn resolves them against the working
+    # directory, so naming them keeps the record of which model answered.
+    commands = [[python, str(script), "-f", str(piece), "-o", str(output),
+                 "-m", str(model), "-z", str(stats)]
+                for piece, output in zip(pieces, outputs)]
+    if len(commands) == 1:
+        run(commands[0], cwd=popcorn_home)
+    else:
+        with ThreadPoolExecutor(max_workers=len(commands)) as pool:
+            # Exceptions are raised here, when each result is read, not swallowed by the pool.
+            for _ in pool.map(lambda command: run(command, cwd=popcorn_home, quiet=True), commands):
+                pass
+    scored = pd.concat([parse_popcorn(output) for output in outputs])
+    return scored[~scored.index.duplicated()]
 
 
 def equal_sensitivity_cutoff(y: np.ndarray, coding_prob: np.ndarray) -> float:
