@@ -23,6 +23,17 @@ const tdStyle = {
     color: '#f8fafc'
 };
 
+// FASTA IDs can be one long unbroken token, which overflows a fixed-layout cell.
+const idStyle = {
+    display: 'block',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    color: '#38bdf8',
+    cursor: 'pointer',
+    textDecoration: 'underline'
+};
+
 const formatId = (id) => {
     if (!id) return 'unknown';
     const lower = id.toLowerCase();
@@ -143,7 +154,8 @@ export const ResultsTable = ({
                         <tr key={row.id}>
                             <td style={tdStyle}>
                                 <span 
-                                    style={{ color: '#38bdf8', cursor: 'pointer', textDecoration: 'underline' }}
+                                    style={idStyle}
+                                    title={row.id}
                                     onClick={() => setSelectedRow(row)}
                                 >
                                     {formatId(row.id)}
