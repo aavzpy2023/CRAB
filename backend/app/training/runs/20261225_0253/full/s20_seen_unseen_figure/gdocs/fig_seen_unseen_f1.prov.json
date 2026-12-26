@@ -1,10 +1,10 @@
 {
   "figure": "fig_seen_unseen_f1.pdf",
   "format": "pdf",
-  "created": "2026-12-26T22:20:04+00:00",
+  "created": "2026-12-26T22:20:15+00:00",
   "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s20_seen_unseen_figure.py",
   "script_sha256": "e6f2b6607a1f23fb1e9f2a0e70a88569a8f56ed7ec31f6994c874c48a585b46d",
-  "git_commit": "d40121db22df8fa1697caa1f6a17f06506a3934e-dirty",
+  "git_commit": "e243882584456b993ff2c709ea7b66161b2c5c73-dirty",
   "inputs": [
     {
       "path": "app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
