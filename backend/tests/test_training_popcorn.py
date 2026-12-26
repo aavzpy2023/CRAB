@@ -5,6 +5,9 @@ that reproduces its documented interface: ``-f`` in, ``-o`` out, and a tab-separ
 ``Sequence ID``, ``Coding Probability`` and ``Prediction`` with the identifier padded.
 """
 import json
+import os
+import sys
+import subprocess
 import tempfile
 import textwrap
 from pathlib import Path
@@ -36,10 +39,14 @@ def fake_popcorn(home: Path, answers=None, pad: int = 11) -> Path:
         (home / "DataFiles" / shipped).write_bytes(b"not a real pickle")
     table = json.dumps(dict(answers if answers is not None else ANSWERS))
     (home / "Popcorn.py").write_text(textwrap.dedent(f'''
-        import sys
+        import os, sys
         ANSWERS = {table}
         PAD = {pad}
         flags = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+        # Popcorn is run from its own directory, so a relative path here would be resolved against
+        # that directory. Refusing one is the contract the real tool failed on, on 2026-12-26.
+        for flag, value in flags.items():
+            assert os.path.isabs(value), flag + " was given a relative path: " + value
         names = []
         for line in open(flags["-f"]):
             if line.startswith(">"):
@@ -164,6 +171,31 @@ def test_a_sequence_popcorn_did_not_score_stops_the_step(tmp_path, run):
         main(["--run", str(run), "--popcorn-home", str(home), "--jobs", "1",
                  "--external-dir", str(tmp_path / "unused")])
 
+
+
+
+def test_a_relative_run_path_still_reaches_popcorn(tmp_path, run):
+    """Popcorn is run from its own directory, so every path it is given must be absolute.
+
+    Reproduces the failure of 2026-12-26 on the work PC: --run was given relative to backend/, as
+    the README has it, and Popcorn could not open the output file because it resolved that path
+    against its own folder instead.
+    """
+    home = fake_popcorn(tmp_path / "popcorn")
+    relative = os.path.relpath(run, Path.cwd())
+    assert not Path(relative).is_absolute()
+    assert main(["--run", relative, "--popcorn-home", str(home),
+                 "--external-dir", str(tmp_path / "unused")]) == 0
+    assert (run / "s31_popcorn_comparison" / "popcorn_comparison.csv").is_file()
+
+
+def test_the_stand_in_refuses_a_relative_path():
+    """Guards the guard: the assertion above is what makes the previous test mean anything."""
+    home = fake_popcorn(Path(tempfile.mkdtemp()))
+    finished = subprocess.run([sys.executable, str(home / "Popcorn.py"), "-f", "parts/x.fa",
+                               "-o", "parts/x.tsv"], capture_output=True, text=True)
+    assert finished.returncode != 0
+    assert "relative path" in finished.stderr
 
 
 def test_the_v2_pickles_are_preferred_when_they_are_there():

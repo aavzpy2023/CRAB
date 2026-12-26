@@ -291,7 +291,10 @@ def popcorn_scores(fasta: Path, work: Path, popcorn_home: Path, python: str,
     if not script.is_file():
         raise SystemExit(f"coding tools: Popcorn not found at {script}. To install it:\n{POPCORN_RECIPE}")
     model, stats = popcorn_model(popcorn_home)
-    pieces = split_fasta(fasta.resolve(), jobs, work / "popcorn_parts")
+    # Every path handed to Popcorn is absolute: it is run from its own directory, so a path relative
+    # to this project's working directory would be resolved against the checkout instead, and the
+    # output file in particular would fail to open rather than land somewhere wrong.
+    pieces = split_fasta(fasta.resolve(), jobs, Path(work).resolve() / "popcorn_parts")
     print(f"   Popcorn: {len(pieces)} part(s) of {fasta.name}, run side by side")
     outputs = [piece.with_suffix(".out.tsv") for piece in pieces]
     # -m and -z are passed although they are the defaults: Popcorn resolves them against the working
