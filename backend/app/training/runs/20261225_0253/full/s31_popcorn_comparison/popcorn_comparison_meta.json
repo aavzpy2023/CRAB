@@ -1,0 +1,27 @@
+{
+  "run": "app/training/runs/20261225_0253/full",
+  "sequences": {
+    "fasta": "app/training/runs/20261225_0253/full/s31_popcorn_comparison/work/external_sequences.fasta",
+    "n": 143558,
+    "from_step": "s12_compare_tools_cpc2_cpat",
+    "source": "rebuilt from the external species, step 12's own code"
+  },
+  "tool": {
+    "name": "Popcorn",
+    "home": "/home/andreyvz/crab-tools/Popcorn",
+    "version": "1.0",
+    "model": {
+      "model.all.pickle.v2": "66be507c5a64cdab5dbe225ca18c947db48acb9fec5736619702245d0f1dd0e2",
+      "genome.all.pickle.v2": "534e1a0d000b6ec10f4e1cc6d0f68a1e8a6f58a99ecba1afedc313a72b57470a"
+    },
+    "genome": null,
+    "genome_note": "run without -g: with a genome Popcorn uses that genome's annotation, which CRAB is not given",
+    "label_rule": "Popcorn's own CODING/NONCODING call; it documents no adjustable cutoff",
+    "jobs": 4
+  },
+  "caveats": {
+    "noncoding_class": "Popcorn's noncoding training class is sRNAs and excludes housekeeping RNAs; this collection is the whole non-coding complement of Ensembl Bacteria",
+    "training_overlap": "Popcorn's training genera are not published, so no claim is made that these species are unseen for it",
+    "seen_in_training": "describes CRAB's training partition only"
+  }
+}

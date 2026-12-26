@@ -37,6 +37,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -121,7 +122,11 @@ def main(argv=None) -> int:
                              f"(default: {EXTERNAL_DIR})")
     parser.add_argument("--popcorn-home", type=Path, default=POPCORN_HOME,
                         help=f"Popcorn's checkout (default: {POPCORN_HOME})")
-    parser.add_argument("--python", default="python3", help="the interpreter Popcorn runs under")
+    # Popcorn is run from its own directory, where a version manager such as pyenv can resolve a
+    # bare "python3" to another interpreter than this one: on the laptop that one's scikit-learn is
+    # incomplete and the model will not unpickle. This process's interpreter has what Popcorn needs.
+    parser.add_argument("--python", default=sys.executable,
+                        help="the interpreter Popcorn runs under (default: this one)")
     parser.add_argument("--jobs", type=int, default=0,
                         help="parts to score side by side (default: the machine's CPU count)")
     args = parser.parse_args(argv)
