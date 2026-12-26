@@ -48,6 +48,7 @@ def light_specs(seed: int = 42, names=None, class_balance="none", pos_weight=Non
         "xgboost": {"max_depth": [2, 3], "n_estimators": [20]},
         "random_forest": {"n_estimators": [20], "max_depth": [3, None]},
         "svm": {"svc__C": [1, 10]},
+        "logistic": {"logreg__C": [1]},
     }
     specs = get_model_specs(seed, names, class_balance, pos_weight)
     out = {}

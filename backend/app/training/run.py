@@ -27,6 +27,7 @@ each time, so after one pass through the menu you know how to run any piece of i
     s24  collect the supplementary tables into one workbook (after s23 and s07)
     s25  measure what the model requires of its input, frame by frame (after s06)
     s26  score the one-line rule baselines on the same three sets
+    s27  fit a logistic regression on the same features, under the same protocol (after s05)
     s00  all of 2 to 6, then 23, 16, 17, 22, 7, 20, 25, 12, 19, 14.1, 14, 21, 10, 11, 24 and 15,
          order, after one confirmation
 
@@ -81,6 +82,7 @@ MENU: List[Tuple[str, str, str]] = [
     ("24", "collect the supplementary tables into one workbook", "s24_supplementary_tables"),
     ("25", "measure what the model requires of its input", "s25_frame_robustness"),
     ("26", "score the one-line rule baselines", "s26_baselines"),
+    ("27", "fit the logistic-regression baseline", "s27_logistic_baseline"),
     ("0", "run steps 2 to 6 in order, then the figures, the external validation and the inventory", "s00_run_all"),
 ]
 
@@ -115,6 +117,9 @@ def ask_arguments(module: str) -> List[str]:
         argv += ["--run", run_dir] if run_dir else []
         sets = ask("Sets to measure, comma separated (empty for balanced, external, human)", "")
         argv += ["--only", sets] if sets else []
+    if module == "s27_logistic_baseline":
+        run_dir = ask("Balanced phase to match (empty for the newest)", "")
+        argv += ["--run", run_dir] if run_dir else []
     if module == "s25_frame_robustness":
         argv += ["--run", ask("Run folder of the trained model", "")]
         families = ask("Families to measure, comma separated "

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -16,7 +17,21 @@ from xgboost import XGBClassifier
 
 from app.training import DEFAULT_SEED
 
+#: The models the study compares, and the default set of every step and of the CLI.
 MODEL_NAMES = ("xgboost", "random_forest", "svm")
+
+#: Available but never compared: a baseline a step asks for by name (``s27_logistic_baseline``).
+#: Adding one here must not change what ``get_model_specs()`` returns with no ``names``, since
+#: that is the set the run of record was produced with.
+EXTRA_MODEL_NAMES = ("logistic",)
+
+#: Where each spec takes its class weight; a Pipeline needs its step's prefix.
+_CLASS_WEIGHT_KEY = {
+    "xgboost": "scale_pos_weight",
+    "random_forest": "class_weight",
+    "svm": "svc__class_weight",
+    "logistic": "logreg__class_weight",
+}
 
 
 @dataclass(frozen=True)
@@ -74,24 +89,30 @@ def get_model_specs(
             Pipeline([("scale", StandardScaler()), ("svc", SVC(kernel="rbf", random_state=seed))]),
             {"svc__C": [0.1, 1, 10, 100], "svc__gamma": ["scale", 0.01, 0.1]},
         ),
+        "logistic": ModelSpec(
+            "logistic",
+            Pipeline([("scale", StandardScaler()),
+                      ("logreg", LogisticRegression(max_iter=5000, random_state=seed))]),
+            {"logreg__C": [0.01, 0.1, 1, 10, 100]},
+        ),
     }
     if class_balance != "none":
         specs = {n: _balanced(spec, class_balance, float(pos_weight)) for n, spec in specs.items()}
     if names is None:
-        return specs
+        return {n: specs[n] for n in MODEL_NAMES}
     unknown = set(names) - set(specs)
     if unknown:
-        raise ValueError(f"Unknown models {sorted(unknown)}; available: {list(MODEL_NAMES)}")
+        raise ValueError(f"Unknown models {sorted(unknown)}; available: {sorted(specs)}")
     return {n: specs[n] for n in names}
 
 
 def _balanced(spec: ModelSpec, mode: str, pos_weight: float) -> ModelSpec:
     """Re-weight one spec. xgboost takes a numeric ``scale_pos_weight``; the sklearn
     models take ``class_weight`` dicts, since they accept no bare float."""
+    key = _CLASS_WEIGHT_KEY[spec.name]
     if spec.name == "xgboost":
-        key, off, on = "scale_pos_weight", 1.0, pos_weight
+        off, on = 1.0, pos_weight
     else:
-        key = "svc__class_weight" if spec.name == "svm" else "class_weight"
         off, on = None, {0: 1.0, 1: pos_weight}
     grid = dict(spec.param_grid)
     grid[key] = [off, on] if mode == "tune" else [on]

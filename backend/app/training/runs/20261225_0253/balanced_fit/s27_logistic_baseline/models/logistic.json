@@ -1,0 +1,9 @@
+{
+  "threshold": 0.4317237852358593,
+  "positive_class": "ncRNA",
+  "score": "P(ncRNA), raw model output",
+  "features": "64 codon relative frequencies, AAA..TTT",
+  "model": "logistic",
+  "seed": 2027,
+  "source": "app/training run balanced_fit/s27_logistic_baseline; cutoff maximises F1 on out-of-fold train predictions"
+}

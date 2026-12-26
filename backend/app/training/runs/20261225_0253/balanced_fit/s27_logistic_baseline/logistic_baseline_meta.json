@@ -1,0 +1,72 @@
+{
+  "step": "s27",
+  "matched_phase": "app/training/runs/20261225_0253/balanced_fit",
+  "model": "logistic",
+  "best_params": {
+    "logreg__C": 0.1
+  },
+  "cv_f1": 0.9433003954553222,
+  "threshold": 0.4317237852358593,
+  "grid_extended": false,
+  "grid_edges": {},
+  "held_out": {
+    "accuracy": 0.9481272787537288,
+    "precision": 0.9581142954044429,
+    "recall": 0.9371371703433405,
+    "f1": 0.9475096427972497,
+    "specificity": 0.9590991886073853,
+    "mcc": 0.896467146433837
+  },
+  "roc_auc_held_out": 0.9817881399036961,
+  "roc_auc_out_of_fold": 0.981281013168717,
+  "out_of_fold": {
+    "accuracy": {
+      "mean": 0.944671,
+      "sd": 0.006014
+    },
+    "precision": {
+      "mean": 0.951185,
+      "sd": 0.009299
+    },
+    "recall": {
+      "mean": 0.937544,
+      "sd": 0.00558
+    },
+    "f1": {
+      "mean": 0.944295,
+      "sd": 0.005917
+    },
+    "specificity": {
+      "mean": 0.951802,
+      "sd": 0.00961
+    },
+    "mcc": {
+      "mean": 0.88947,
+      "sd": 0.012074
+    }
+  },
+  "folds": 5,
+  "partitions": {
+    "train": 48276,
+    "test": 12068
+  },
+  "fold_composition_agrees": true,
+  "compared_models_from": "app/training/runs/20261225_0253/balanced_fit/s23_fold_composition/fold_metrics.csv",
+  "provenance": {
+    "fasta_sha256": {
+      "coding_protein": "5dcbbb6a83689d4d602c0978ca27b6f7b1a9dd5e55dcade7b48f84a1ac693286",
+      "ncRNA": "5b17ea8136efbcc210e76a9320112c70dc6749a6401c2b4da43b9b1194e1be05"
+    },
+    "source_paths": {
+      "coding_protein": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/cRNA_sample_seed2027.fasta",
+      "ncRNA": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/ncRNA.fasta"
+    },
+    "excluded_assemblies": {
+      "file": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/datasets/excluded_assemblies.txt",
+      "sha256": "414d5fa6e8dbfbd61d3b5cb193db56b9723634275458a547db4103a5884f425d",
+      "labels": [
+        "Bacillus_subtilis_best7613"
+      ]
+    }
+  }
+}
