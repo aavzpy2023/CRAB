@@ -1,10 +1,10 @@
 {
   "figure": "fig_external_validation.pdf",
   "format": "pdf",
-  "created": "2026-12-26T23:47:52+00:00",
+  "created": "2026-12-26T23:49:34+00:00",
   "script": "/home/andreyvz/Projects/__GITHUB__aavzpy2023/CRAB/backend/app/training/s19_external_validation_figure.py",
   "script_sha256": "116283273c0a2089e66e7410a80a63bedd132b1c053dbe0afdb18bf3acd134d4",
-  "git_commit": "dc5bdc6728c4d4e2a0a3dee2112ea819dde68aa9-dirty",
+  "git_commit": "b3b055cb2748bb4c81a548836e4a547e2be8f300",
   "inputs": [
     {
       "path": "app/training/runs/20261225_0253/full/s07_validate_external/external_validation.csv",
