@@ -65,7 +65,8 @@ def test_every_count_comes_from_its_file(project):
     assert (flow.release_assemblies, flow.assemblies) == (3, 2)
     assert tuple(flow.chains["coding_protein"]) == (10, 6, 5, 1, 1, 3)
     assert (flow.complete, flow.balanced) == ((2, 3, 1), (2, 2, 1))
-    assert (flow.exclusion, flow.winner, flow.models) == ("BEST7613", "XGBoost", ["SVM", "XGBoost"])
+    assert (flow.exclusion, flow.winner, flow.models) == (
+        r"$\mathit{B.\ subtilis}$" + "\nBEST7613", "XGBoost", ["SVM", "XGBoost"])
 
 
 def test_a_chain_that_does_not_close_is_refused(project):

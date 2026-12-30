@@ -79,6 +79,21 @@ class Workflow(NamedTuple):
     cv_final: int
 
 
+def format_exclusion(label: str) -> str:
+    """``Bacillus_subtilis_best7613`` -> an italic "B. subtilis", a strain code upright below it.
+
+    The strain code alone ("BEST7613") does not say which species it names, and the species
+    name alone would wrongly suggest every assembly of it was excluded, when only this engineered
+    strain was (other B. subtilis strains, e.g. BEST195, train the model). The binomial is set in
+    italics, as nomenclature requires and as the other figures already do (``style="italic"`` in
+    s19/s20); the strain code is not a taxonomic name and stays upright. Matplotlib's mathtext
+    toggles in and out of a plain-text string wherever ``$...$`` appears, so one ``ax.text`` call
+    can mix the two without a second text object to align.
+    """
+    genus, species, *strain = label.split("_")
+    return fr"$\mathit{{{genus[0]}.\ {species}}}$" + f"\n{'_'.join(strain).upper()}"
+
+
 def report_rows(path: Path) -> List[Tuple[str, int]]:
     """``(label, count)`` of every counted line of a step 9 report, in order."""
     rows = re.findall(r"^\s*(\S.*?)\s{2,}([\d,]+)\s*$", path.read_text(encoding="utf-8"), re.MULTILINE)
@@ -138,7 +153,7 @@ def load_workflow(launch: Path, clustering: Path, species_table: Path) -> Workfl
         release = sum(1 for line in handle if line.strip() and not line.startswith("#"))
     return Workflow(
         release_assemblies=release, assemblies=retrieved["genome assemblies"], chains=chains,
-        exclusion=labels[0].rsplit("_", 1)[-1].upper() if len(labels) == 1 else "excluded assemblies",
+        exclusion=format_exclusion(labels[0]) if len(labels) == 1 else "excluded assemblies",
         complete=complete, balanced=drawn,
         models=[MODEL_NAMES[m] for m in pd.read_csv(balanced / "results.csv")["model"]],
         winner=MODEL_NAMES[str(select_winner(balanced)["model"])],
@@ -170,7 +185,11 @@ def draw(ax, flow: Workflow, width: float, height: float, cites: str = "") -> No
         middle = x0 + w / 2
         ax.text(middle, y0 + 1.6, title, ha="center", va="top", fontsize=7, linespacing=1.15)
         ax.text(middle, y0 + h * 0.56, number, ha="center", va="center", fontsize=8.5, weight="bold")
-        ax.text(middle, y0 + h - 1.6, note, ha="center", va="bottom", fontsize=7, linespacing=1.15)
+        # A note of 3+ lines (an exclusion that spans two of them, plus another reason) would
+        # otherwise climb high enough to overlap the bold count above it.
+        cramped = note.count("\n") >= 2
+        ax.text(middle, y0 + h - 1.6, note, ha="center", va="bottom",
+                fontsize=6 if cramped else 7, linespacing=1.0 if cramped else 1.15)
 
     def path(*points, head=True):
         for (x0, y0), (x1, y1) in zip(points[:-2], points[1:-1]):
@@ -214,8 +233,9 @@ def draw(ax, flow: Workflow, width: float, height: float, cites: str = "") -> No
         path((bus, y), (x[4], y))
     path((bus, top), (bus, bottom), head=False)
 
-    ax.text((x[4] + x[5] + box_w) / 2, row_y["ncRNA"] - 1.8, f"{len(FEATURE_COLUMNS)} trinucleotide frequencies "
-            "per sequence", ha="center", va="bottom", fontsize=7)
+    # Right-aligned: centred over the two columns, it ran off the page at the narrower gdocs width.
+    ax.text(x[5] + box_w, row_y["ncRNA"] - 1.8, f"{len(FEATURE_COLUMNS)} trinucleotide frequencies "
+            "per sequence", ha="right", va="bottom", fontsize=7)
     n_nc, n_cds, n_species = flow.balanced
     grey = "0.93"
     box(x[4], row_y["ncRNA"], box_w, row_h, "Balanced dataset\n(random CDS)", f"{n_nc + n_cds:,}",
